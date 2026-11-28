@@ -66,6 +66,8 @@ export default function InventoryPage() {
   const [bulkSubmitting, setBulkSubmitting] = useState(false)
 
   const [history, setHistory] = useState([])
+  const [historyFilter, setHistoryFilter] = useState('ALL')
+  const [historyLoading, setHistoryLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [summary, setSummary] = useState({ kpis: { totalSkus:0, totalUnits:0, lowStockCount:0, totalAdded30d:0 }, daily: [], topProducts: [], lowStock: [] })
   const [overview, setOverview] = useState([])
@@ -73,11 +75,23 @@ export default function InventoryPage() {
   const [selectedProductForSkuView, setSelectedProductForSkuView] = useState(null)
   const [topSkus, setTopSkus] = useState([])
 
+  const fetchHistory = useCallback(async (filterType = 'ALL') => {
+    setHistoryLoading(true)
+    try {
+      const res = await api.get('/api/inventory/history', { params: { limit: 50, type: filterType } })
+      setHistory(res.data?.items || [])
+    } catch (e) {
+      console.error('Failed to load history', e)
+    } finally {
+      setHistoryLoading(false)
+    }
+  }, [])
+
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
       const [hist, sum, over] = await Promise.all([
-        api.get('/api/inventory/history', { params: { limit: 20 } }),
+        api.get('/api/inventory/history', { params: { limit: 50, type: historyFilter } }),
         api.get('/api/inventory/summary', { params: { days: 30 } }),
         api.get('/api/inventory/overview')
       ])
@@ -87,9 +101,14 @@ export default function InventoryPage() {
     } catch {} finally {
       setLoading(false)
     }
-  }, [])
+  }, [historyFilter])
 
   useEffect(() => { loadData() }, [loadData])
+
+  const handleFilterChange = (filterType) => {
+    setHistoryFilter(filterType)
+    fetchHistory(filterType)
+  }
 
   useEffect(() => {
     if (selectedProductForSkuView) {
@@ -407,38 +426,122 @@ export default function InventoryPage() {
       )}
 
       <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-black uppercase tracking-widest text-gray-500">Recent Stock-In</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-sm font-black uppercase tracking-widest text-gray-900">Inventory Logs & Stock Movements</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Real-time ledger of all stock additions, order deductions, cancelled order reversals, and adjustments.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 bg-gray-100/80 p-1 rounded-xl text-xs font-bold">
+            {[
+              { id: 'ALL', label: 'All Logs' },
+              { id: 'ADDED', label: 'Stock In (+)' },
+              { id: 'DEDUCTION', label: 'Order Deductions (-)' },
+              { id: 'REVERSAL', label: 'Reversals (+)' },
+              { id: 'ADJUST', label: 'Adjustments' }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleFilterChange(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all ${
+                  historyFilter === tab.id
+                    ? 'bg-white text-gray-900 shadow-xs'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50/50 border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider text-[10px]">
+            <thead className="bg-gray-50/70 border-b border-gray-100 text-gray-500 font-bold uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-4 py-3 text-left">Date</th>
+                <th className="px-4 py-3 text-left">Date & Time</th>
                 <th className="px-4 py-3 text-left">Product / SKU</th>
-                <th className="px-4 py-3 text-left">Quantity</th>
+                <th className="px-4 py-3 text-left">Movement Type</th>
+                <th className="px-4 py-3 text-center">Change</th>
+                <th className="px-4 py-3 text-center">Stock (Before → After)</th>
                 <th className="px-4 py-3 text-left">Location</th>
-                <th className="px-4 py-3 text-left">Note</th>
+                <th className="px-4 py-3 text-left">Reference / Note</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                <tr><td colSpan="5" className="px-4 py-6 text-center text-gray-400">Loading...</td></tr>
+              {historyLoading || loading ? (
+                <tr><td colSpan="7" className="px-4 py-8 text-center text-gray-400">Loading audit records...</td></tr>
               ) : history.length === 0 ? (
-                <tr><td colSpan="5" className="px-4 py-6 text-center text-gray-400">No stock-in records yet</td></tr>
+                <tr><td colSpan="7" className="px-4 py-8 text-center text-gray-400">No stock movement logs found for this filter</td></tr>
               ) : (
-                history.map((h) => (
-                  <tr key={h.id}>
-                    <td className="px-4 py-3 text-gray-600">{new Date(h.createdAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })}</td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-gray-900 leading-tight">{h.productName || h.productId}</div>
-                      {h.variantSku && <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5">SKU: {h.variantSku}</div>}
-                    </td>
-                    <td className="px-4 py-3 text-emerald-700 font-bold">+{h.quantity}</td>
-                    <td className="px-4 py-3 text-gray-600">{(h.store || '-')}{h.section ? `(${h.section})` : ''}</td>
-                    <td className="px-4 py-3 text-gray-600">{h.note || '—'}</td>
-                  </tr>
-                ))
+                history.map((h) => {
+                  const isPositive = Number(h.quantity) > 0;
+                  const isDeduction = ["ORDER", "SOLD", "DEDUCTION"].includes(h.type) || Number(h.quantity) < 0;
+                  const isReversal = ["RESTORE", "REVERSAL", "RETURN"].includes(h.type);
+                  const isAdded = h.type === "ADDED";
+                  const isAdjust = h.type === "ADJUST";
+
+                  let badgeColor = "bg-gray-100 text-gray-700 border-gray-200";
+                  let typeLabel = h.type || "STOCK";
+                  if (isReversal) {
+                    badgeColor = "bg-blue-50 text-blue-700 border-blue-200";
+                    typeLabel = "Order Reversal";
+                  } else if (isDeduction) {
+                    badgeColor = "bg-rose-50 text-rose-700 border-rose-200";
+                    typeLabel = "Order Deduction";
+                  } else if (isAdded) {
+                    badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                    typeLabel = "Stock In";
+                  } else if (isAdjust) {
+                    badgeColor = "bg-amber-50 text-amber-700 border-amber-200";
+                    typeLabel = "Manual Adjust";
+                  }
+
+                  return (
+                    <tr key={h.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="px-4 py-3 text-gray-500 font-mono text-xs whitespace-nowrap">
+                        {new Date(h.createdAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-gray-900 leading-tight">{h.productName || h.productId}</div>
+                        {h.variantSku && (
+                          <div className="text-[10px] text-indigo-600 font-bold uppercase tracking-wider mt-0.5">
+                            SKU: {h.variantSku}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${badgeColor}`}>
+                          {typeLabel}
+                        </span>
+                      </td>
+                      <td className={`px-4 py-3 text-center font-mono font-black text-sm whitespace-nowrap ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {isPositive ? `+${h.quantity}` : h.quantity}
+                      </td>
+                      <td className="px-4 py-3 text-center whitespace-nowrap font-mono text-xs text-gray-600">
+                        <span className="bg-gray-100/80 px-2 py-0.5 rounded font-bold text-gray-700">
+                          {h.before ?? '-'} → {h.after ?? '-'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 text-xs whitespace-nowrap">
+                        {(h.store || '—')}{h.section ? ` (${h.section})` : ''}
+                      </td>
+                      <td className="px-4 py-3 text-gray-700 text-xs">
+                        {h.orderNumber && (
+                          <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-800">
+                            #{h.orderNumber}
+                          </span>
+                        )}
+                        <span>{h.note || '—'}</span>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

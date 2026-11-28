@@ -29,7 +29,7 @@ export default function BusinessOrders() {
 
   const handleSyncAllOrders = async () => {
     setSyncingAll(true)
-    notify('Syncing all orders with Delhivery live tracking...', 'info')
+    notify('Syncing all orders with live courier tracking...', 'info')
     try {
       const { data } = await api.post('/api/stores/orders/sync-all')
       if (data.updatedCount > 0) {
@@ -119,11 +119,11 @@ export default function BusinessOrders() {
 
   const handleCreateShipment = async (id) => {
     setActionLoading(`${id}-shipment`)
-    notify('Initiating Delhivery shipment...', 'info')
+    notify('Initiating Express shipment...', 'info')
     try {
-      const { data } = await api.post(`/api/stores/orders/${id}/delhivery/create`)
+      const { data } = await api.post(`/api/stores/orders/${id}/shipment/create`)
       if (data.success) {
-        notify(`Shipment created! Waybill: ${data.waybill}`, 'success')
+        notify(`${data.provider === 'SHADOWFAX' ? 'Shadowfax' : 'Delhivery'} shipment created! Waybill: ${data.waybill}`, 'success')
         loadOrders()
       }
     } catch (err) {
@@ -136,15 +136,16 @@ export default function BusinessOrders() {
   const handleSyncDelhiveryStatus = async (id) => {
     setActionLoading(`${id}-sync`)
     try {
-      const { data } = await api.post(`/api/stores/orders/${id}/delhivery/sync`)
+      const { data } = await api.post(`/api/stores/orders/${id}/shipment/sync`)
+      const provLabel = data?.provider === 'SHADOWFAX' ? 'Shadowfax' : 'Delhivery'
       if (data?.hasChanged) {
-        notify(`Order status updated to ${data.orderStatus} from Delhivery (${data.delhiveryStatus})`, 'success')
+        notify(`Order status updated to ${data.orderStatus} from ${provLabel} (${data.courierStatus || data.delhiveryStatus})`, 'success')
       } else {
-        notify(`Delhivery status: ${data?.delhiveryStatus || 'No change'}`, 'info')
+        notify(`${provLabel} status: ${data?.courierStatus || data?.delhiveryStatus || 'No change'}`, 'info')
       }
       loadOrders()
     } catch (err) {
-      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to sync with Delhivery', 'error')
+      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to sync tracking', 'error')
     } finally {
       setActionLoading(null)
     }
@@ -173,7 +174,7 @@ export default function BusinessOrders() {
 
   const handleDownloadLabel = (orderId, waybill) => {
     const token = localStorage.getItem('storeToken') || localStorage.getItem('token') || localStorage.getItem('partnerToken')
-    window.open(`${api.defaults.baseURL}/api/stores/orders/${orderId}/delhivery/label/${waybill}?token=${token}`, '_blank')
+    window.open(`${api.defaults.baseURL}/api/stores/orders/${orderId}/shipment/label/${waybill}?token=${token}`, '_blank')
   }
 
   const toggleExpand = (id) => {
@@ -530,19 +531,21 @@ export default function BusinessOrders() {
                                         onClick={() => handleCreateShipment(o._id)}
                                         className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-sm"
                                       >
-                                        {actionLoading === `${o._id}-shipment` ? 'Creating Shipment...' : 'Create Delhivery Shipment'}
+                                        {actionLoading === `${o._id}-shipment` ? 'Creating Shipment...' : 'Create Express Shipment'}
                                       </button>
                                     )}
 
                                     {o.shipping?.waybill && (
                                       <div className="w-full bg-blue-50/70 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
                                         <div>
-                                          <div className="text-[10px] text-blue-500 font-black uppercase tracking-wider">Delhivery Waybill</div>
+                                          <div className="text-[10px] text-blue-500 font-black uppercase tracking-wider">
+                                            {o.shipping?.provider === 'SHADOWFAX' ? 'Shadowfax AWB' : 'Delhivery Waybill'}
+                                          </div>
                                           <div className="font-black text-blue-900 text-sm mt-0.5">{o.shipping.waybill}</div>
                                           {o.shipping?.status && (
                                             <div className="text-[11px] font-bold text-slate-500 mt-1 flex items-center gap-1.5">
                                               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block animate-pulse"></span>
-                                              Delhivery Status: <span className="text-blue-700 font-extrabold uppercase">{o.shipping.status}</span>
+                                              {o.shipping?.provider === 'SHADOWFAX' ? 'Shadowfax' : 'Delhivery'} Status: <span className="text-blue-700 font-extrabold uppercase">{o.shipping.status}</span>
                                             </div>
                                           )}
                                         </div>
@@ -551,7 +554,7 @@ export default function BusinessOrders() {
                                             onClick={() => handleSyncDelhiveryStatus(o._id)}
                                             disabled={actionLoading === `${o._id}-sync`}
                                             className="px-3 py-1.5 bg-indigo-600 text-white font-bold rounded-xl text-xs hover:bg-indigo-700 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-                                            title="Sync latest live status from Delhivery"
+                                            title="Sync latest live status from courier"
                                           >
                                             <span>🔄</span> {actionLoading === `${o._id}-sync` ? "Syncing..." : "Sync"}
                                           </button>
@@ -743,13 +746,15 @@ export default function BusinessOrders() {
                       </div>
                     </div>
 
-                    {/* Delhivery & Fulfillment Actions */}
+                    {/* Courier & Fulfillment Actions */}
                     <div className="space-y-2 pt-1 border-t border-slate-100">
                       {o.shipping?.waybill && (
                         <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 space-y-2 text-xs">
                           <div className="flex items-center justify-between">
                             <div>
-                              <div className="text-[9px] text-blue-500 font-black uppercase tracking-wider">Delhivery Waybill</div>
+                              <div className="text-[9px] text-blue-500 font-black uppercase tracking-wider">
+                                {o.shipping?.provider === 'SHADOWFAX' ? 'Shadowfax AWB' : 'Delhivery Waybill'}
+                              </div>
                               <div className="font-black text-blue-900 text-xs mt-0.5">{o.shipping.waybill}</div>
                             </div>
                             {o.shipping?.status && (
@@ -813,7 +818,7 @@ export default function BusinessOrders() {
                             onClick={() => handleCreateShipment(o._id)}
                             className="w-full px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-sm"
                           >
-                            {actionLoading === `${o._id}-shipment` ? 'Creating Shipment...' : 'Create Delhivery Shipment'}
+                            {actionLoading === `${o._id}-shipment` ? 'Creating Shipment...' : 'Create Express Shipment'}
                           </button>
                         )}
 

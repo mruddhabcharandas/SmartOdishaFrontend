@@ -81,10 +81,18 @@ export default function BusinessProfile() {
       accountName: '',
       accountNumber: '',
       ifscCode: '',
-      bankName: ''
+      bankName: '',
+      accountType: 'CURRENT'
     },
-    upiId: ''
+    upiId: '',
+    panNumber: '',
+    businessType: 'PROPRIETORSHIP',
+    legalBusinessName: '',
+    contactName: '',
+    cinNumber: '',
+    splitPayoutEnabled: true
   })
+  const [syncingGateways, setSyncingGateways] = useState(false)
   const [passwordData, setPasswordData] = useState({
     oldPassword: '',
     newPassword: '',
@@ -136,9 +144,16 @@ export default function BusinessProfile() {
           accountName: data.bankDetails?.accountName || '',
           accountNumber: data.bankDetails?.accountNumber || '',
           ifscCode: data.bankDetails?.ifscCode || '',
-          bankName: data.bankDetails?.bankName || ''
+          bankName: data.bankDetails?.bankName || '',
+          accountType: data.bankDetails?.accountType || 'CURRENT'
         },
-        upiId: data.upiId || ''
+        upiId: data.upiId || '',
+        panNumber: data.panNumber || '',
+        businessType: data.businessType || 'PROPRIETORSHIP',
+        legalBusinessName: data.legalBusinessName || data.name || '',
+        contactName: data.contactName || data.bankDetails?.accountName || '',
+        cinNumber: data.cinNumber || '',
+        splitPayoutEnabled: data.splitPayoutEnabled !== false
       })
     } catch (err) {
       notify('Failed to load profile', 'error')
@@ -237,23 +252,52 @@ export default function BusinessProfile() {
   const handleBankSave = async (e) => {
     e.preventDefault()
     if (!bankPassword) {
-      notify('Please enter your account password to update bank / UPI details', 'error')
+      notify('Please enter your account password to update bank / KYC / UPI details', 'error')
       return
     }
     try {
       setSaving(true)
-      await api.put('/api/stores/profile', {
+      const { data: resData } = await api.put('/api/stores/profile', {
         bankDetails: formData.bankDetails,
         upiId: formData.upiId,
+        panNumber: formData.panNumber,
+        businessType: formData.businessType,
+        legalBusinessName: formData.legalBusinessName,
+        contactName: formData.contactName,
+        cinNumber: formData.cinNumber,
+        splitPayoutEnabled: formData.splitPayoutEnabled,
         currentPassword: bankPassword
       })
-      notify('Bank & UPI details updated successfully', 'success')
+      notify('Bank, KYC & Easy Split payout details saved!', 'success')
+      if (resData?.gatewaySync) {
+        const cfOk = resData.gatewaySync.cashfree?.success
+        const rzpOk = resData.gatewaySync.razorpay?.success
+        if (cfOk || rzpOk) {
+          notify(`Payout sync: Cashfree (${resData.cashfreeVendorStatus || '—'}), Razorpay (${resData.razorpayAccountStatus || '—'})`, 'info')
+        }
+      }
       setBankPassword('')
       loadProfile()
     } catch (err) {
-      notify(err.response?.data?.error || 'Failed to update bank details', 'error')
+      notify(err.response?.data?.error || 'Failed to update bank & KYC details', 'error')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleSyncPayoutGateways = async () => {
+    try {
+      setSyncingGateways(true)
+      const { data: resData } = await api.post('/api/stores/payout-account/sync')
+      notify(
+        `Synced! Cashfree: ${resData.store?.cashfreeVendorStatus || '—'}, Razorpay: ${resData.store?.razorpayAccountStatus || '—'}`,
+        'success'
+      )
+      loadProfile()
+    } catch (err) {
+      notify(err.response?.data?.error || 'Failed to sync payout accounts', 'error')
+    } finally {
+      setSyncingGateways(false)
     }
   }
 
@@ -650,15 +694,128 @@ export default function BusinessProfile() {
             </div>
           )}
 
-          {/* Bank & UPI Section */}
+          {/* Bank, KYC & Easy Split Payout Section */}
           {activeSection === 'banking' && (
             <div className="pf-panel bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100">
-                <h2 className="pf-display font-black text-slate-800">Bank Details & UPI</h2>
-                <p className="text-slate-400 text-xs mt-0.5">Manage bank account and UPI details for payout verification</p>
+              <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="pf-display font-black text-slate-800">Bank, KYC & Auto-Payout Details</h2>
+                  <p className="text-slate-400 text-xs mt-0.5">Required for direct Easy Split / Razorpay Route settlements to your bank account</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSyncPayoutGateways}
+                  disabled={syncingGateways}
+                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-all disabled:opacity-50"
+                >
+                  {syncingGateways ? 'Syncing…' : '🔄 Verify & Sync Gateways'}
+                </button>
               </div>
+
+              {/* Gateway Onboarding Status Banner */}
+              <div className="px-5 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Razorpay Route</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      profile?.razorpayAccountStatus === 'ACTIVATED'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : profile?.razorpayAccountStatus === 'FAILED'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-amber-100 text-amber-700'
+                    }`}>
+                      {profile?.razorpayAccountStatus || 'NOT_CREATED'}
+                    </span>
+                  </div>
+                  {profile?.razorpayAccountId && (
+                    <div className="text-[11px] font-mono text-slate-600 mt-1 truncate">ID: {profile.razorpayAccountId}</div>
+                  )}
+                  {profile?.razorpayLastError && (
+                    <div className="text-[10px] text-rose-600 mt-1">{profile.razorpayLastError}</div>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Cashfree Easy Split</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      profile?.cashfreeVendorStatus === 'ACTIVE'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : profile?.cashfreeVendorStatus === 'FAILED'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-amber-100 text-amber-700'
+                    }`}>
+                      {profile?.cashfreeVendorStatus || 'NOT_CREATED'}
+                    </span>
+                  </div>
+                  {profile?.cashfreeVendorId && (
+                    <div className="text-[11px] font-mono text-slate-600 mt-1 truncate">ID: {profile.cashfreeVendorId}</div>
+                  )}
+                  {profile?.cashfreeLastError && (
+                    <div className="text-[10px] text-rose-600 mt-1">{profile.cashfreeLastError}</div>
+                  )}
+                </div>
+              </div>
+
               <form onSubmit={handleBankSave} className="p-5 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Legal / Registered Business Name</label>
+                    <input
+                      type="text"
+                      value={formData.legalBusinessName || ''}
+                      onChange={(e) => handleInputChange('legalBusinessName', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                      placeholder="Registered Business Name"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Authorized Contact Name</label>
+                    <input
+                      type="text"
+                      value={formData.contactName || ''}
+                      onChange={(e) => handleInputChange('contactName', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                      placeholder="Signatory / Owner Name"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">PAN Number (Required for Easy Split)</label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={formData.panNumber || ''}
+                      onChange={(e) => handleInputChange('panNumber', e.target.value.toUpperCase())}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all uppercase"
+                      placeholder="ABCDE1234F"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Business Type</label>
+                    <select
+                      value={formData.businessType || 'PROPRIETORSHIP'}
+                      onChange={(e) => handleInputChange('businessType', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    >
+                      <option value="PROPRIETORSHIP">Proprietorship</option>
+                      <option value="INDIVIDUAL">Individual</option>
+                      <option value="PARTNERSHIP">Partnership</option>
+                      <option value="PRIVATE_LIMITED">Private Limited</option>
+                      <option value="LLP">LLP</option>
+                    </select>
+                  </div>
+                  {['PRIVATE_LIMITED', 'LLP'].includes(formData.businessType) && (
+                    <div className="space-y-1 md:col-span-2">
+                      <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">CIN / LLPIN (Optional)</label>
+                      <input
+                        type="text"
+                        value={formData.cinNumber || ''}
+                        onChange={(e) => handleInputChange('cinNumber', e.target.value.toUpperCase())}
+                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all uppercase"
+                        placeholder="Corporate Identification Number"
+                      />
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Account Holder Name</label>
                     <input
@@ -695,12 +852,23 @@ export default function BusinessProfile() {
                       type="text"
                       value={formData.bankDetails?.ifscCode || ''}
                       onChange={(e) => handleInputChange('bankDetails.ifscCode', e.target.value.toUpperCase())}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all uppercase"
                       placeholder="IFSC Code"
                     />
                   </div>
-                  <div className="space-y-1 md:col-span-2">
-                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">UPI ID</label>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Account Type</label>
+                    <select
+                      value={formData.bankDetails?.accountType || 'CURRENT'}
+                      onChange={(e) => handleInputChange('bankDetails.accountType', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    >
+                      <option value="CURRENT">Current Account</option>
+                      <option value="SAVINGS">Savings Account</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">UPI ID (Optional / Backup)</label>
                     <input
                       type="text"
                       value={formData.upiId || ''}
@@ -716,7 +884,7 @@ export default function BusinessProfile() {
                       value={bankPassword}
                       onChange={(e) => setBankPassword(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                      placeholder="Enter your account password to save bank details"
+                      placeholder="Enter your account password to save & sync payout details"
                       required
                     />
                   </div>
@@ -728,7 +896,7 @@ export default function BusinessProfile() {
                     disabled={saving || !bankPassword}
                     className="w-full py-3.5 rounded-xl font-black text-sm text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] transition-all shadow-sm shadow-indigo-200 disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wider"
                   >
-                    {saving ? 'Saving…' : 'Save Bank & UPI Details'}
+                    {saving ? 'Saving & Syncing…' : 'Save & Sync Payout Details'}
                   </button>
                 </div>
               </form>

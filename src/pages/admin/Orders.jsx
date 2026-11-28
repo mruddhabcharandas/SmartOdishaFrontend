@@ -32,10 +32,10 @@ export default function Orders(){
 
   const createStandardShipment = async (id) => {
     try {
-      notify('Creating Delhivery Express shipment...', 'info')
-      const { data } = await api.post(`/api/orders/${id}/delhivery/standard-shipment`)
+      notify('Creating Express shipment...', 'info')
+      const { data } = await api.post(`/api/orders/${id}/shipment/create`)
       if (data.success) {
-        notify('Delhivery shipment created successfully! Order marked as SHIPPED.', 'success')
+        notify(`${data.provider === 'SHADOWFAX' ? 'Shadowfax' : 'Delhivery'} shipment created! Waybill: ${data.waybill}`, 'success')
         load(page)
       }
     } catch (err) {
@@ -46,15 +46,16 @@ export default function Orders(){
   const syncDelhiveryStatus = async (orderId) => {
     try {
       setActionLoading(`${orderId}-sync`)
-      const { data } = await api.post(`/api/shipping/delhivery/sync/${orderId}`)
+      const { data } = await api.post(`/api/shipping/shipment/sync/${orderId}`)
+      const provLabel = data?.provider === 'SHADOWFAX' ? 'Shadowfax' : 'Delhivery'
       if (data?.hasChanged) {
-        notify(`Order status updated to ${data.orderStatus} from Delhivery (${data.delhiveryStatus})`, 'success')
+        notify(`Order status updated to ${data.orderStatus} from ${provLabel} (${data.courierStatus || data.delhiveryStatus})`, 'success')
       } else {
-        notify(`Delhivery status: ${data?.delhiveryStatus || 'No change'}`, 'info')
+        notify(`${provLabel} status: ${data?.courierStatus || data?.delhiveryStatus || 'No change'}`, 'info')
       }
       load(page)
     } catch (err) {
-      notify(err?.response?.data?.message || 'Failed to sync with Delhivery', 'error')
+      notify(err?.response?.data?.message || 'Failed to sync shipment status', 'error')
     } finally {
       setActionLoading(null)
     }
@@ -63,11 +64,11 @@ export default function Orders(){
   const syncAllDelhivery = async () => {
     try {
       setSyncingAll(true)
-      const { data } = await api.post('/api/shipping/delhivery/sync-all')
-      notify(`Synced ${data.total || 0} active Delhivery shipments (${data.updated || 0} updated)`, 'success')
+      const { data } = await api.post('/api/shipping/shipment/sync-all')
+      notify(`Synced ${data.total || 0} active shipments (${data.updated || 0} updated)`, 'success')
       load(page)
     } catch (err) {
-      notify('Failed to sync Delhivery shipments', 'error')
+      notify('Failed to sync shipments', 'error')
     } finally {
       setSyncingAll(false)
     }
@@ -75,7 +76,7 @@ export default function Orders(){
 
   const handleDownloadLabel = (orderId, waybill) => {
     const token = localStorage.getItem('token') || localStorage.getItem('storeToken') || localStorage.getItem('partnerToken')
-    window.open(`${api.defaults.baseURL}/api/orders/${orderId}/delhivery/label/${waybill}?token=${token}`, '_blank')
+    window.open(`${api.defaults.baseURL}/api/orders/${orderId}/shipment/label/${waybill}?token=${token}`, '_blank')
   }
 
   useEffect(() => {
@@ -193,9 +194,9 @@ export default function Orders(){
             onClick={syncAllDelhivery}
             disabled={syncingAll}
             className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-            title="Sync all active shipments directly from Delhivery"
+            title="Sync all active shipments (Shadowfax & Delhivery)"
           >
-            <span>🔄</span> {syncingAll ? 'Syncing...' : 'Sync Delhivery'}
+            <span>🔄</span> {syncingAll ? 'Syncing...' : 'Sync Tracking'}
           </button>
         </div>
       </div>
@@ -456,10 +457,12 @@ export default function Orders(){
                                     <div className="flex items-center justify-between">
                                       <div className="text-[10px] font-black text-blue-600 uppercase tracking-widest flex items-center gap-2">
                                         <span className="w-4 h-px bg-blue-200" />
-                                        Delhivery Express
+                                        {o.shipping?.provider === 'SHADOWFAX' ? 'Shadowfax Express' : o.shipping?.waybill ? 'Delhivery Express' : 'Express Courier'}
                                       </div>
-                                      {o.shipping?.provider === 'DELHIVERY' && o.shipping?.waybill && (
-                                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase border border-emerald-100">Active</span>
+                                      {o.shipping?.waybill && (
+                                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase border border-emerald-100">
+                                          {o.shipping?.provider || 'ACTIVE'}
+                                        </span>
                                       )}
                                     </div>
                                     
@@ -475,7 +478,9 @@ export default function Orders(){
                                       ) : (
                                         <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                           <div>
-                                            <div className="text-[8px] font-black text-blue-400 uppercase tracking-widest">Delhivery Waybill</div>
+                                            <div className="text-[8px] font-black text-blue-400 uppercase tracking-widest">
+                                              {o.shipping?.provider === 'SHADOWFAX' ? 'Shadowfax AWB' : 'Delhivery Waybill'}
+                                            </div>
                                             <div className="text-sm font-black text-blue-700">{o.shipping.waybill}</div>
                                             {o.shipping?.status && (
                                               <div className="text-[10px] font-bold text-slate-500 mt-0.5 flex items-center gap-1.5">
@@ -492,7 +497,7 @@ export default function Orders(){
                                               }}
                                               disabled={actionLoading === `${o._id}-sync`}
                                               className="px-3.5 py-2 bg-indigo-600 text-white text-[10px] font-black uppercase rounded-xl shadow-md hover:bg-indigo-500 transition-all flex items-center gap-1.5 disabled:opacity-50"
-                                              title="Sync latest live status from Delhivery"
+                                              title="Sync latest live status from courier"
                                             >
                                               <span>🔄</span> {actionLoading === `${o._id}-sync` ? 'Syncing...' : 'Sync'}
                                             </button>

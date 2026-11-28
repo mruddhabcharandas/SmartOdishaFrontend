@@ -603,32 +603,68 @@ export default function BusinessInventory() {
                       <tr>
                         <th className="px-4 py-3 text-left">Date</th>
                         <th className="px-4 py-3 text-left">Target SKU</th>
+                        <th className="px-4 py-3 text-left">Type</th>
                         <th className="px-4 py-3 text-center">Change</th>
-                        <th className="px-4 py-3 text-left">Note</th>
+                        <th className="px-4 py-3 text-center">Before → After</th>
+                        <th className="px-4 py-3 text-left">Note / Ref</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {historyItems.map((h) => (
-                        <tr key={h._id} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="px-4 py-3 text-slate-500 font-mono">
-                            {new Date(h.createdAt).toLocaleString('en-IN', {
-                              day: '2-digit',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
-                          </td>
-                          <td className="px-4 py-3 text-slate-700 font-semibold font-mono">
-                            {h.variantSku ? `SKU: ${h.variantSku}` : 'Main Product'}
-                          </td>
-                          <td className={`px-4 py-3 text-center font-black ${h.quantity > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                            {h.quantity > 0 ? `+${h.quantity}` : h.quantity}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600">
-                            {h.note || 'Manual Adjustment'}
-                          </td>
-                        </tr>
-                      ))}
+                      {historyItems.map((h) => {
+                        const isPositive = Number(h.quantity) > 0;
+                        const isDeduction = ["ORDER", "SOLD", "DEDUCTION"].includes(h.type) || Number(h.quantity) < 0;
+                        const isReversal = ["RESTORE", "REVERSAL", "RETURN"].includes(h.type);
+                        const isAdded = h.type === "ADDED";
+                        const isAdjust = h.type === "ADJUST";
+
+                        let badgeClass = "bg-slate-100 text-slate-700 border-slate-200";
+                        let typeText = h.type || "STOCK";
+                        if (isReversal) {
+                          badgeClass = "bg-blue-50 text-blue-700 border-blue-200";
+                          typeText = "Order Reversal";
+                        } else if (isDeduction) {
+                          badgeClass = "bg-rose-50 text-rose-700 border-rose-200";
+                          typeText = "Order Deduction";
+                        } else if (isAdded) {
+                          badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                          typeText = "Stock In";
+                        } else if (isAdjust) {
+                          badgeClass = "bg-amber-50 text-amber-700 border-amber-200";
+                          typeText = "Manual Adjust";
+                        }
+
+                        return (
+                          <tr key={h._id} className="hover:bg-slate-50/40 transition-colors">
+                            <td className="px-4 py-3 text-slate-500 font-mono whitespace-nowrap">
+                              {new Date(h.createdAt).toLocaleString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </td>
+                            <td className="px-4 py-3 text-slate-700 font-semibold font-mono whitespace-nowrap">
+                              {h.variantSku ? `SKU: ${h.variantSku}` : 'Main Product'}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${badgeClass}`}>
+                                {typeText}
+                              </span>
+                            </td>
+                            <td className={`px-4 py-3 text-center font-black font-mono ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
+                              {isPositive ? `+${h.quantity}` : h.quantity}
+                            </td>
+                            <td className="px-4 py-3 text-center font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                              <span className="bg-slate-100 px-2 py-0.5 rounded font-bold">
+                                {h.before ?? '-'} → {h.after ?? '-'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">
+                              {h.note || 'Adjustment'}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

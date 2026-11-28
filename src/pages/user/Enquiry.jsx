@@ -114,6 +114,7 @@ export default function Enquiry() {
 
   // SDK
   const cashfreeSdkLoaded = useRef(false)
+  const razorpaySdkLoaded = useRef(false)
 
   // Total Payable
   const productTotalAfterCoupon = appliedCoupon ? appliedCoupon.payable : subTotal
@@ -395,7 +396,7 @@ export default function Enquiry() {
 
   // Payment Functions
   const loadCashfreeSdk = async () => {
-    if (cashfreeSdkLoaded.current) return true
+    if (cashfreeSdkLoaded.current && window.Cashfree) return true
     return new Promise((resolve, reject) => {
       const script = document.createElement('script')
       script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js'
@@ -412,6 +413,26 @@ export default function Enquiry() {
       document.body.appendChild(script)
     })
   }
+
+  const loadRazorpaySdk = async () => {
+    if (razorpaySdkLoaded.current && window.Razorpay) return true
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+      script.async = true
+      script.onload = () => {
+        razorpaySdkLoaded.current = true
+        if (window.Razorpay) {
+          resolve(true)
+        } else {
+          reject(new Error('Failed to load Razorpay SDK'))
+        }
+      }
+      script.onerror = () => reject(new Error('Failed to load Razorpay SDK'))
+      document.body.appendChild(script)
+    })
+  }
+
   const handleCashfreeCheckout = async (paymentSessionId, cashfreeMode) => {
     try {
       await loadCashfreeSdk()
@@ -421,6 +442,67 @@ export default function Enquiry() {
         paymentSessionId: paymentSessionId,
         returnUrl: `${window.location.origin}/checkout?order_id={order_id}`
       })
+    } catch (err) {
+      notify(err?.message || 'Payment gateway error', 'error')
+      setLoading(false)
+    }
+  }
+
+  const handleRazorpayCheckout = async (data, preparePayload) => {
+    try {
+      await loadRazorpaySdk()
+      const rzp = new window.Razorpay({
+        key: data.razorpayKeyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
+        amount: data.amountInPaise || Math.round(Number(data.amount || 0) * 100),
+        currency: data.currency || 'INR',
+        name: 'SmartOdisha',
+        description: selectedPaymentMethod === 'COD' ? 'COD Booking Advance' : 'Order Payment',
+        order_id: data.razorpayOrderId,
+        prefill: {
+          name: data.customerPrefill?.name || selectedAddress?.fullName || '',
+          email: data.customerPrefill?.email || '',
+          contact: data.customerPrefill?.contact || selectedAddress?.phone || ''
+        },
+        theme: { color: '#4f46e5' },
+        handler: async (response) => {
+          try {
+            setIsVerifyingPayment(true)
+            notify('Payment verified. Creating order...', 'success')
+            const verifyResp = await api.post('/api/orders/create-after-verify', {
+              ...preparePayload,
+              gateway: 'RAZORPAY',
+              razorpayOrderId: response.razorpay_order_id || data.razorpayOrderId,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature
+            })
+            localStorage.removeItem('prepareData')
+            setPrepareData(null)
+            clearCart()
+            navigate(`/order-success/${verifyResp.data.orderId}`, {
+              state: {
+                orderId: verifyResp.data.orderId,
+                orderNumber: verifyResp.data.orderNumber,
+                totalAmount: preparePayload.totalAmount,
+                paymentMethod: preparePayload.paymentMethod
+              }
+            })
+          } catch (err) {
+            notify(err?.response?.data?.error || 'Order verification failed', 'error')
+            setIsVerifyingPayment(false)
+            setLoading(false)
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setLoading(false)
+          }
+        }
+      })
+      rzp.on('payment.failed', (resp) => {
+        notify(resp?.error?.description || 'Payment failed. Please try again.', 'error')
+        setLoading(false)
+      })
+      rzp.open()
     } catch (err) {
       notify(err?.message || 'Payment gateway error', 'error')
       setLoading(false)
@@ -457,7 +539,7 @@ export default function Enquiry() {
         return
       }
 
-      // Prepare payment
+      // Prepare payment (backend picks active gateway & Easy Split transparently)
       const { data } = await api.post('/api/orders/prepare-payment', {
         items: cleanItems,
         paymentMethod: selectedPaymentMethod,
@@ -465,13 +547,24 @@ export default function Enquiry() {
         deliveryAddress: selectedAddress
       })
 
-      const newPrepareData = { ...data, items: cleanItems, deliveryAddress: selectedAddress, couponCode: appliedCoupon?.code || '', paymentMethod: selectedPaymentMethod, totalAmount: data.totalAmount, codDueAmount: data.codDueAmount, productTotal: data.productTotal, shippingCost: data.shippingCost, codCharge: data.codCharge }
+      const newPrepareData = {
+        ...data,
+        items: cleanItems,
+        deliveryAddress: selectedAddress,
+        couponCode: appliedCoupon?.code || '',
+        paymentMethod: selectedPaymentMethod,
+        totalAmount: data.totalAmount,
+        codDueAmount: data.codDueAmount,
+        productTotal: data.productTotal,
+        shippingCost: data.shippingCost,
+        codCharge: data.codCharge
+      }
       setPrepareData(newPrepareData)
-      // Store in localStorage to survive page reload
       localStorage.setItem('prepareData', JSON.stringify(newPrepareData))
 
-      if (data.paymentSessionId) {
-        // Open Cashfree checkout for both CASHFREE and COD (advance payment)
+      if (data.gateway === 'RAZORPAY' && data.razorpayOrderId) {
+        await handleRazorpayCheckout(data, newPrepareData)
+      } else if (data.paymentSessionId) {
         await handleCashfreeCheckout(data.paymentSessionId, data.cashfreeMode)
       }
     } catch (err) {
@@ -482,24 +575,19 @@ export default function Enquiry() {
     }
   }
 
-  // Handle cashfree callback
+  // Handle gateway callback / pending payment sync
   useEffect(() => {
     const handleCashfreeCallback = async () => {
-      console.log('=== Checking Cashfree callback ===')
       const queryParams = new URLSearchParams(location.search)
       const orderId = queryParams.get('order_id')
       const cashfreePaymentId = queryParams.get('cf_payment_id') || queryParams.get('payment_id')
       const cashfreeSignature = queryParams.get('signature') || queryParams.get('payment_signature')
-      console.log('Query params:', { orderId, cashfreePaymentId, cashfreeSignature })
       
       const isPlaceholder = (val) => !val || val.startsWith('{') || val.startsWith('%7B');
       
-      // Try to get prepareData from state first, then from localStorage
       let dataToUse = prepareData
-      console.log('prepareData from state:', dataToUse)
       if (!dataToUse) {
         const stored = localStorage.getItem('prepareData')
-        console.log('prepareData from localStorage:', stored)
         if (stored) {
           try {
             dataToUse = JSON.parse(stored)
@@ -511,7 +599,6 @@ export default function Enquiry() {
       
       const hasOrderId = orderId && !isPlaceholder(orderId);
       if (hasOrderId && dataToUse) {
-        console.log('All required params present, creating order...')
         try {
           setIsVerifyingPayment(true)
           notify('Payment verified. Creating order...', 'success')
@@ -521,17 +608,15 @@ export default function Enquiry() {
 
           const response = await api.post('/api/orders/create-after-verify', {
             ...dataToUse,
+            gateway: 'CASHFREE',
             cashfreeOrderId: orderId,
             cashfreePaymentId: cleanPaymentId,
             cashfreeSignature: cleanSignature
           })
-          console.log('Order created response:', response.data)
-          // Clear prepareData
           localStorage.removeItem('prepareData')
           setPrepareData(null)
           clearCart()
           
-          // Navigate to order success page
           navigate(`/order-success/${response.data.orderId}`, { 
             state: { 
               orderId: response.data.orderId,
@@ -547,37 +632,29 @@ export default function Enquiry() {
           setPrepareData(null)
           setIsVerifyingPayment(false)
         }
-      } else {
-        if (!dataToUse && hasOrderId) {
-          console.log('Missing prepareData for callback order verification!')
-        } else if (!hasOrderId && dataToUse?.cashfreeOrderId) {
-          // User hit Back from Cashfree or reloaded checkout!
-          console.log('Detected draft payment without redirect query. Checking sync-pending with backend...');
-          try {
-            const { data: syncRes } = await api.post('/api/orders/sync-pending', {
-              cashfreeOrderId: dataToUse.cashfreeOrderId
+      } else if (!hasOrderId && (dataToUse?.cashfreeOrderId || dataToUse?.razorpayOrderId)) {
+        try {
+          const { data: syncRes } = await api.post('/api/orders/sync-pending', {
+            gateway: dataToUse.gateway,
+            cashfreeOrderId: dataToUse.cashfreeOrderId,
+            razorpayOrderId: dataToUse.razorpayOrderId
+          });
+          if (syncRes?.paid) {
+            localStorage.removeItem('prepareData');
+            setPrepareData(null);
+            clearCart();
+            notify('Payment verified! Your order has been placed.', 'success');
+            navigate(`/order-success/${syncRes.orderId}`, {
+              state: {
+                orderId: syncRes.orderId,
+                orderNumber: syncRes.orderNumber,
+                totalAmount: dataToUse.totalAmount,
+                paymentMethod: dataToUse.paymentMethod
+              }
             });
-            if (syncRes?.paid) {
-              console.log('Payment was already made! Navigating to order success:', syncRes);
-              localStorage.removeItem('prepareData');
-              setPrepareData(null);
-              clearCart();
-              notify('Payment verified! Your order has been placed.', 'success');
-              navigate(`/order-success/${syncRes.orderId}`, {
-                state: {
-                  orderId: syncRes.orderId,
-                  orderNumber: syncRes.orderNumber,
-                  totalAmount: dataToUse.totalAmount,
-                  paymentMethod: dataToUse.paymentMethod
-                }
-              });
-              return;
-            }
-          } catch (syncErr) {
-            console.warn('sync-pending check failed or payment still pending:', syncErr.message);
           }
-        } else {
-          console.log('No active callback or missing order_id in query parameters.')
+        } catch (syncErr) {
+          console.warn('sync-pending check note:', syncErr.message);
         }
       }
     }
@@ -1303,7 +1380,7 @@ export default function Enquiry() {
                 </button>
                 <div className="ct-secure-note">
                   <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                  Secure payment powered by Cashfree
+                  100% Secure Online Payment
                 </div>
               </div>
             </div>
@@ -1462,7 +1539,7 @@ export default function Enquiry() {
                 </button>
                 <div className="ct-secure-note">
                   <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                  Secure payment powered by Cashfree
+                  100% Secure Online Payment
                 </div>
               </div>
             </div>

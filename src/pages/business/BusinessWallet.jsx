@@ -230,6 +230,7 @@ export default function BusinessWallet() {
             <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 overflow-x-auto">
               {[
                 { id: 'ALL', label: 'All' },
+                { id: 'SPLIT_SETTLEMENT', label: 'Easy Split' },
                 { id: 'EARNING', label: 'Earnings' },
                 { id: 'PAYOUT', label: 'Payouts' },
                 { id: 'DEDUCTION', label: 'Deductions' }
@@ -266,7 +267,8 @@ export default function BusinessWallet() {
             <tbody className="divide-y divide-slate-100">
               {filteredTransactions.length > 0 ? (
                 filteredTransactions.map(tx => {
-                  const isEarning = tx.type === 'EARNING'
+                  const isSplit = tx.type === 'SPLIT_SETTLEMENT'
+                  const isEarning = tx.type === 'EARNING' || isSplit
                   const isPayout = tx.type === 'PAYOUT'
                   const isCancelled = tx.isCancelled || (tx.order && ['CANCELLED', 'RETURNED'].includes(tx.order.status))
                   const displayAmount = isCancelled && isEarning ? 0 : (tx.amount || 0)
@@ -308,7 +310,9 @@ export default function BusinessWallet() {
                       <td className="px-6 py-4">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
-                            isEarning
+                            isSplit
+                              ? 'bg-teal-50 text-teal-700 border border-teal-200/60'
+                              : isEarning
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                               : isPayout
                               ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60'
@@ -317,10 +321,10 @@ export default function BusinessWallet() {
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              isEarning ? 'bg-emerald-500' : isPayout ? 'bg-indigo-500' : 'bg-rose-500'
+                              isSplit ? 'bg-teal-500' : isEarning ? 'bg-emerald-500' : isPayout ? 'bg-indigo-500' : 'bg-rose-500'
                             }`}
                           ></span>
-                          {tx.type}
+                          {isSplit ? `EASY SPLIT${tx.gateway ? ` (${tx.gateway})` : ''}` : tx.type}
                         </span>
                       </td>
 

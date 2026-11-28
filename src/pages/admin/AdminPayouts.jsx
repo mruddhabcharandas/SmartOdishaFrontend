@@ -203,7 +203,7 @@ export default function AdminPayouts() {
               <thead>
                 <tr className="bg-gray-50 border-b border-blue-100/50 text-[10px] font-black uppercase text-gray-500 tracking-wider">
                   <th className="px-6 py-4">Seller/Store</th>
-                  <th className="px-6 py-4">Contact Details</th>
+                  <th className="px-6 py-4">Contact & Easy Split KYC</th>
                   <th className="px-6 py-4 text-right">Pending Balance</th>
                   <th className="px-6 py-4 text-right">Settled Amount</th>
                   <th className="px-6 py-4 text-center">Action</th>
@@ -230,7 +230,27 @@ export default function AdminPayouts() {
                       </td>
                       <td className="px-6 py-4 text-gray-600">
                         <div>{store.email}</div>
-                        <div className="text-xs text-gray-400">{store.phone}</div>
+                        <div className="text-xs text-gray-400">{store.phone} {store.panNumber ? `• PAN: ${store.panNumber}` : ''}</div>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                            store.razorpayAccountStatus === 'ACTIVATED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : store.razorpayAccountStatus === 'FAILED'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}>
+                            RZP: {store.razorpayAccountStatus || 'NOT_CREATED'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                            store.cashfreeVendorStatus === 'ACTIVE'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : store.cashfreeVendorStatus === 'FAILED'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}>
+                            CF: {store.cashfreeVendorStatus || 'NOT_CREATED'}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-6 py-4 text-right font-bold text-indigo-600">
                         ₹{store.walletPending?.toLocaleString('en-IN') || 0}
@@ -239,7 +259,22 @@ export default function AdminPayouts() {
                         ₹{store.walletPaid?.toLocaleString('en-IN') || 0}
                       </td>
                       <td className="px-6 py-4 text-center">
-                        <div className="flex gap-2 justify-center">
+                        <div className="flex flex-wrap gap-2 justify-center">
+                          <button
+                            onClick={async () => {
+                              try {
+                                const { data: syncRes } = await api.post(`/api/admin/stores/${store._id}/sync-payout-accounts`)
+                                notify(`Synced ${store.name}: RZP (${syncRes.store?.razorpayAccountStatus}), CF (${syncRes.store?.cashfreeVendorStatus})`, 'success')
+                                loadData()
+                              } catch (e) {
+                                notify(e.response?.data?.error || 'Failed to sync gateways', 'error')
+                              }
+                            }}
+                            className="px-3 py-1.5 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-200 transition-all"
+                            title="Sync Cashfree Easy Split & Razorpay Route accounts"
+                          >
+                            🔄 Sync Split
+                          </button>
                           <button
                             onClick={() => handlePayClick(store)}
                             disabled={!store.walletPending || store.walletPending <= 0}
@@ -292,23 +327,25 @@ export default function AdminPayouts() {
                       <td className="px-6 py-4 text-gray-500">{new Date(tx.createdAt).toLocaleDateString()}</td>
                       <td className="px-6 py-4">
                         <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
-                          tx.type === 'EARNING' 
+                          tx.type === 'SPLIT_SETTLEMENT'
+                            ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                            : tx.type === 'EARNING' 
                             ? 'bg-green-50 text-green-700 border border-green-100' 
                             : tx.type === 'PAYOUT'
                             ? 'bg-blue-50 text-blue-700 border border-blue-100'
                             : 'bg-rose-50 text-rose-700 border border-rose-100'
                         }`}>
-                          {tx.type}
+                          {tx.type === 'SPLIT_SETTLEMENT' ? `EASY SPLIT${tx.gateway ? ` (${tx.gateway})` : ''}` : tx.type}
                         </span>
                       </td>
                       <td className={`px-6 py-4 font-black ${
-                        tx.type === 'EARNING' 
+                        tx.type === 'EARNING' || tx.type === 'SPLIT_SETTLEMENT'
                           ? 'text-green-600' 
                           : tx.type === 'PAYOUT'
                           ? 'text-blue-600'
                           : 'text-rose-600'
                       }`}>
-                        {tx.type === 'EARNING' ? '+' : '-'} ₹{tx.amount?.toLocaleString('en-IN') || 0}
+                        {tx.type === 'EARNING' || tx.type === 'SPLIT_SETTLEMENT' ? '+' : '-'} ₹{tx.amount?.toLocaleString('en-IN') || 0}
                       </td>
                       <td className="px-6 py-4 text-gray-700">
                         <div>{tx.note}</div>

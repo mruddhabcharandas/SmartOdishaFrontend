@@ -16,6 +16,22 @@ export default function Settings() {
   const [saveSettingsLoading, setSaveSettingsLoading] = useState(false)
   const [saveWebhookLoading, setSaveWebhookLoading] = useState(false)
 
+  // Payment Gateways & Easy Split state
+  const [cashfreeEnabled, setCashfreeEnabled] = useState(true)
+  const [razorpayEnabled, setRazorpayEnabled] = useState(true)
+  const [primaryPaymentGateway, setPrimaryPaymentGateway] = useState('RAZORPAY')
+  const [autoFallbackPayment, setAutoFallbackPayment] = useState(true)
+  const [easySplitEnabled, setEasySplitEnabled] = useState(true)
+  const [splitSettlementMode, setSplitSettlementMode] = useState('ON_DELIVERY')
+  const [savePaymentLoading, setSavePaymentLoading] = useState(false)
+
+  // Delivery Channels state
+  const [delhiveryEnabled, setDelhiveryEnabled] = useState(true)
+  const [shadowfaxEnabled, setShadowfaxEnabled] = useState(true)
+  const [primaryDeliveryChannel, setPrimaryDeliveryChannel] = useState('SHADOWFAX')
+  const [autoFallbackDelivery, setAutoFallbackDelivery] = useState(true)
+  const [saveCourierLoading, setSaveCourierLoading] = useState(false)
+
   useEffect(() => {
     const load = async () => {
       setLoading(true)
@@ -25,6 +41,18 @@ export default function Settings() {
         setData(data)
         setFreeDeliveryAbove(data.freeDeliveryAbove ?? '')
         setSupportWebhookUrl(data.supportWebhookUrl ?? '')
+
+        setCashfreeEnabled(data.cashfreeEnabled !== false)
+        setRazorpayEnabled(data.razorpayEnabled !== false)
+        setPrimaryPaymentGateway(data.primaryPaymentGateway || 'RAZORPAY')
+        setAutoFallbackPayment(data.autoFallbackPayment !== false)
+        setEasySplitEnabled(data.easySplitEnabled !== false)
+        setSplitSettlementMode(data.splitSettlementMode || 'ON_DELIVERY')
+
+        setDelhiveryEnabled(data.delhiveryEnabled !== false)
+        setShadowfaxEnabled(data.shadowfaxEnabled !== false)
+        setPrimaryDeliveryChannel(data.primaryDeliveryChannel || 'SHADOWFAX')
+        setAutoFallbackDelivery(data.autoFallbackDelivery !== false)
       } catch (e) {
         setError('Could not load settings.')
       } finally {
@@ -33,6 +61,98 @@ export default function Settings() {
     }
     load()
   }, [])
+
+  const handleToggleCashfree = (nextVal) => {
+    if (!nextVal && !razorpayEnabled) {
+      notify('Both payment gateways cannot be disabled at the same time', 'error')
+      return
+    }
+    setCashfreeEnabled(nextVal)
+    if (!nextVal && primaryPaymentGateway === 'CASHFREE') {
+      setPrimaryPaymentGateway('RAZORPAY')
+    }
+  }
+
+  const handleToggleRazorpay = (nextVal) => {
+    if (!nextVal && !cashfreeEnabled) {
+      notify('Both payment gateways cannot be disabled at the same time', 'error')
+      return
+    }
+    setRazorpayEnabled(nextVal)
+    if (!nextVal && primaryPaymentGateway === 'RAZORPAY') {
+      setPrimaryPaymentGateway('CASHFREE')
+    }
+  }
+
+  const handleToggleDelhivery = (nextVal) => {
+    if (!nextVal && !shadowfaxEnabled) {
+      notify('Both delivery channels cannot be disabled at the same time', 'error')
+      return
+    }
+    setDelhiveryEnabled(nextVal)
+    if (!nextVal && primaryDeliveryChannel === 'DELHIVERY') {
+      setPrimaryDeliveryChannel('SHADOWFAX')
+    }
+  }
+
+  const handleToggleShadowfax = (nextVal) => {
+    if (!nextVal && !delhiveryEnabled) {
+      notify('Both delivery channels cannot be disabled at the same time', 'error')
+      return
+    }
+    setShadowfaxEnabled(nextVal)
+    if (!nextVal && primaryDeliveryChannel === 'SHADOWFAX') {
+      setPrimaryDeliveryChannel('DELHIVERY')
+    }
+  }
+
+  const handleSavePaymentSettings = async () => {
+    if (!cashfreeEnabled && !razorpayEnabled) {
+      notify('At least one payment gateway must remain enabled', 'error')
+      return
+    }
+    setSavePaymentLoading(true)
+    try {
+      const { data: resData } = await api.put('/api/admin/settings', {
+        cashfreeEnabled,
+        razorpayEnabled,
+        primaryPaymentGateway,
+        autoFallbackPayment,
+        easySplitEnabled,
+        splitSettlementMode
+      })
+      setData(prev => prev ? { ...prev, ...resData } : prev)
+      setPrimaryPaymentGateway(resData.primaryPaymentGateway || primaryPaymentGateway)
+      notify('Payment gateway & Easy Split settings updated', 'success')
+    } catch (err) {
+      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to update payment settings', 'error')
+    } finally {
+      setSavePaymentLoading(false)
+    }
+  }
+
+  const handleSaveCourierSettings = async () => {
+    if (!delhiveryEnabled && !shadowfaxEnabled) {
+      notify('At least one delivery channel must remain enabled', 'error')
+      return
+    }
+    setSaveCourierLoading(true)
+    try {
+      const { data: resData } = await api.put('/api/admin/settings', {
+        delhiveryEnabled,
+        shadowfaxEnabled,
+        primaryDeliveryChannel,
+        autoFallbackDelivery
+      })
+      setData(prev => prev ? { ...prev, ...resData } : prev)
+      setPrimaryDeliveryChannel(resData.primaryDeliveryChannel || primaryDeliveryChannel)
+      notify('Delivery channel settings updated', 'success')
+    } catch (err) {
+      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to update delivery channel settings', 'error')
+    } finally {
+      setSaveCourierLoading(false)
+    }
+  }
 
   const handleSaveDeliverySettings = async () => {
     if (freeDeliveryAbove === '' || isNaN(Number(freeDeliveryAbove))) {
@@ -103,7 +223,7 @@ export default function Settings() {
       <div>
         <h1 className="text-xl font-bold text-gray-900">System settings</h1>
         <p className="text-xs text-gray-500 mt-1">
-          Key details used on SmartOdisha bills, stock alerts, and profile security.
+          Key details used on SmartOdisha bills, payment gateways, delivery channels, stock alerts, and profile security.
         </p>
       </div>
 
@@ -141,6 +261,201 @@ export default function Settings() {
             </div>
             <div className="text-xs text-gray-500 leading-relaxed">
               Products with stock levels at or below this limit are marked as low stock for alerts.
+            </div>
+          </div>
+
+          {/* Payment Gateways & Easy Split Control */}
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-bold text-gray-400 uppercase tracking-wide">
+                Payment Gateways & Easy Split
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                Primary: {primaryPaymentGateway}
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div>
+                  <div className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    Razorpay + Route
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${data.razorpayConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {data.razorpayConfigured ? 'Configured' : 'Missing .env'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-500">Supports UPI, Cards, NetBanking & Route Easy Split</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={razorpayEnabled}
+                  onChange={(e) => handleToggleRazorpay(e.target.checked)}
+                  className="w-5 h-5 accent-indigo-600 cursor-pointer"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div>
+                  <div className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    Cashfree + Easy Split
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${data.cashfreeConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {data.cashfreeConfigured ? 'Configured' : 'Missing .env'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-500">Supports PG Checkout & Easy Split Vendors</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={cashfreeEnabled}
+                  onChange={(e) => handleToggleCashfree(e.target.checked)}
+                  className="w-5 h-5 accent-indigo-600 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">Primary Payment Priority</label>
+                <select
+                  value={primaryPaymentGateway}
+                  onChange={(e) => setPrimaryPaymentGateway(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                >
+                  {razorpayEnabled && <option value="RAZORPAY">Razorpay (Primary)</option>}
+                  {cashfreeEnabled && <option value="CASHFREE">Cashfree (Primary)</option>}
+                </select>
+              </div>
+
+              <label className="flex items-center justify-between text-xs font-medium text-gray-700 pt-1">
+                <span>Auto-fallback to backup gateway if primary fails</span>
+                <input
+                  type="checkbox"
+                  checked={autoFallbackPayment}
+                  onChange={(e) => setAutoFallbackPayment(e.target.checked)}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+              </label>
+
+              <div className="border-t border-gray-100 pt-3 space-y-2">
+                <label className="flex items-center justify-between text-xs font-bold text-gray-800">
+                  <span>Enable Seller Easy Split / Route Auto-Payout</span>
+                  <input
+                    type="checkbox"
+                    checked={easySplitEnabled}
+                    onChange={(e) => setEasySplitEnabled(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+                {easySplitEnabled && (
+                  <div>
+                    <label className="text-[11px] font-medium text-gray-500 block mb-1">Split Settlement Mode</label>
+                    <select
+                      value={splitSettlementMode}
+                      onChange={(e) => setSplitSettlementMode(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                    >
+                      <option value="ON_DELIVERY">Hold Split Until Order Delivered (Recommended)</option>
+                      <option value="INSTANT">Instant Split on Payment Capture</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] text-gray-500">
+                Note: If one gateway is disabled, users are seamlessly routed to the active gateway. Both cannot be turned off together.
+              </p>
+
+              <button
+                type="button"
+                onClick={handleSavePaymentSettings}
+                disabled={savePaymentLoading}
+                className="w-full px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition"
+              >
+                {savePaymentLoading ? 'Saving...' : 'Save Payment Gateway Settings'}
+              </button>
+            </div>
+          </div>
+
+          {/* Delivery Channel Routing Control */}
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-bold text-gray-400 uppercase tracking-wide">
+                Delivery Channels
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                Primary: {primaryDeliveryChannel}
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div>
+                  <div className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    Shadowfax Express
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${data.shadowfaxConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {data.shadowfaxConfigured ? 'Configured' : 'Missing .env'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-500">Forward B2C shipments, tracking & webhook sync</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={shadowfaxEnabled}
+                  onChange={(e) => handleToggleShadowfax(e.target.checked)}
+                  className="w-5 h-5 accent-blue-600 cursor-pointer"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div>
+                  <div className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    Delhivery Express
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${data.delhiveryConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {data.delhiveryConfigured ? 'Configured' : 'Missing .env'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-500">Surface/Air express shipments & live tracking</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={delhiveryEnabled}
+                  onChange={(e) => handleToggleDelhivery(e.target.checked)}
+                  className="w-5 h-5 accent-blue-600 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">Primary Courier Priority</label>
+                <select
+                  value={primaryDeliveryChannel}
+                  onChange={(e) => setPrimaryDeliveryChannel(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  {shadowfaxEnabled && <option value="SHADOWFAX">Shadowfax (Primary)</option>}
+                  {delhiveryEnabled && <option value="DELHIVERY">Delhivery (Primary)</option>}
+                </select>
+              </div>
+
+              <label className="flex items-center justify-between text-xs font-medium text-gray-700 pt-1">
+                <span>Auto-fallback to backup courier if unserviceable/fails</span>
+                <input
+                  type="checkbox"
+                  checked={autoFallbackDelivery}
+                  onChange={(e) => setAutoFallbackDelivery(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600"
+                />
+              </label>
+
+              <p className="text-[11px] text-gray-500">
+                Note: Each order always tracks on the exact courier platform it was shipped with. Both channels cannot be disabled together.
+              </p>
+
+              <button
+                type="button"
+                onClick={handleSaveCourierSettings}
+                disabled={saveCourierLoading}
+                className="w-full px-4 py-2.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition"
+              >
+                {saveCourierLoading ? 'Saving...' : 'Save Delivery Channel Settings'}
+              </button>
             </div>
           </div>
 
