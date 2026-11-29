@@ -1295,14 +1295,24 @@ export default function OrderHistory() {
                               </div>
                               {order.paymentMethod === 'COD' && (
                                 <>
-                                  <div style={{display: 'flex', justifyContent: 'space-between'}}>
-                                    <span style={{color: '#878787'}}>COD Advance Paid (15%):</span>
-                                    <span style={{fontWeight: 600, color: '#388e3c'}}>₹{Math.round(safeNumber(order.totalEstimate - order.codDueAmount)).toLocaleString()}</span>
-                                  </div>
-                                  <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700}}>
-                                    <span style={{color: '#d97706'}}>Remaining Cash on Delivery:</span>
-                                    <span style={{color: '#d97706'}}>₹{Math.round(safeNumber(order.codDueAmount)).toLocaleString()}</span>
-                                  </div>
+                                  {(() => {
+                                    const _tot = Math.round(safeNumber(order.totalEstimate) || 0)
+                                    const _due = Math.round(safeNumber(order.codDueAmount) || 0)
+                                    const _adv = Math.max(0, _tot - _due)
+                                    const _pct = _tot > 0 ? Math.round((_adv / _tot) * 100) : 0
+                                    return (
+                                      <>
+                                        <div style={{display: 'flex', justifyContent: 'space-between'}}>
+                                          <span style={{color: '#878787'}}>COD Advance Paid ({_pct}%):</span>
+                                          <span style={{fontWeight: 600, color: '#388e3c'}}>₹{_adv.toLocaleString()}</span>
+                                        </div>
+                                        <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700}}>
+                                          <span style={{color: '#d97706'}}>Remaining Cash on Delivery:</span>
+                                          <span style={{color: '#d97706'}}>₹{_due.toLocaleString()}</span>
+                                        </div>
+                                      </>
+                                    )
+                                  })()}
                                 </>
                               )}
                             </div>
@@ -1333,7 +1343,7 @@ export default function OrderHistory() {
                               const isShadowfax = provider === 'SHADOWFAX';
                               const providerLabel = isShadowfax ? 'Shadowfax Express' : 'Delhivery Express';
                               const waybill = order.shipping?.waybill || (isShadowfax ? order.shadowfaxAwb : order.delhiveryWaybill);
-                              const trackUrl = order.shipping?.trackingUrl || (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}` : `https://www.delhivery.com/track/package/${waybill}`);
+                              const trackUrl = order.shipping?.trackingUrl || (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd` : `https://www.delhivery.com/track/package/${waybill}`);
                               return (
                                 <div className="oh-info-card" style={{ background: '#f8faff', border: '1px solid #dbeafe' }}>
                                   <div className="oh-info-title" style={{ color: '#1e40af', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1645,7 +1655,7 @@ export default function OrderHistory() {
                                 const provider = order.shipping?.provider || (order.shadowfaxAwb ? 'SHADOWFAX' : 'DELHIVERY')
                                 const waybill = order.shipping?.waybill || (provider === 'SHADOWFAX' ? order.shadowfaxAwb : order.delhiveryWaybill)
                                 const fallbackUrl = provider === 'SHADOWFAX'
-                                  ? `https://tracker.shadowfax.in/#/track/${waybill}`
+                                  ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd`
                                   : `https://www.delhivery.com/track/package/${waybill}`
                                 const url = order.shipping?.trackingUrl || fallbackUrl
                                 window.open(url, '_blank')

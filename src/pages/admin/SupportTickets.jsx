@@ -145,7 +145,7 @@ export default function SupportTickets() {
     const isShadowfax = provider === 'SHADOWFAX'
     const providerLabel = isShadowfax ? 'Shadowfax Tracking' : (provider === 'DELHIVERY' ? 'Delhivery Tracking' : 'Courier Tracking')
     const url = order.shipping?.trackingUrl || (waybill
-      ? (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}` : `https://www.delhivery.com/track/package/${waybill}`)
+      ? (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd` : `https://www.delhivery.com/track/package/${waybill}`)
       : '')
     return { providerLabel, waybill, status, url, isShadowfax, hasProvider: Boolean(provider) }
   }

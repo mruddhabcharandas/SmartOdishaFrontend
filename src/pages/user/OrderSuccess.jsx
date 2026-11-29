@@ -126,8 +126,10 @@ export default function OrderSuccess() {
   }
 
   const isCod = order.paymentMethod === 'COD'
-  const advancePaid = isCod ? Math.ceil(order.totalEstimate * 0.15) : Math.round(order.totalEstimate)
-  const remainingCod = isCod ? Math.round(order.codDueAmount) : 0
+  const totalEst = Math.round(Number(order.totalEstimate) || 0)
+  const remainingCod = isCod ? Math.round(Number(order.codDueAmount) || 0) : 0
+  const advancePaid = isCod ? Math.max(0, totalEst - remainingCod) : totalEst
+  const advancePct = isCod && totalEst > 0 ? Math.round((advancePaid / totalEst) * 100) : 0
 
   const getProgressState = () => {
     const s = String(order?.status || '').toUpperCase()
@@ -529,7 +531,7 @@ export default function OrderSuccess() {
               const provider = order.shipping?.provider || (order.shadowfaxAwb ? 'SHADOWFAX' : 'DELHIVERY');
               const isShadowfax = provider === 'SHADOWFAX';
               const waybill = order.shipping?.waybill || (isShadowfax ? order.shadowfaxAwb : order.delhiveryWaybill);
-              const trackUrl = order.shipping?.trackingUrl || (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}` : `https://www.delhivery.com/track/package/${waybill}`);
+              const trackUrl = order.shipping?.trackingUrl || (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd` : `https://www.delhivery.com/track/package/${waybill}`);
               return (
                 <div className="os-timeline-w">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
@@ -661,7 +663,7 @@ export default function OrderSuccess() {
               {isCod ? (
                 <>
                   <div className="os-sum-row">
-                    <span>COD Advance Paid (15%)</span>
+                    <span>COD Advance Paid ({advancePct}%)</span>
                     <span className="os-sum-val orange">₹{Math.round(Number(advancePaid)).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="os-sum-row" style={{background:'rgba(249,115,22,0.05)', borderRadius:'10px', padding:'8px 10px', marginTop: '6px'}}>
