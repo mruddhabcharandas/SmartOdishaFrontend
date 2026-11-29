@@ -108,7 +108,8 @@ export default function Enquiry() {
     shadowfaxCodFee: 9,
     delhiveryCodFeePercent: 5,
     delhiveryCodFeeMin: 40,
-    delhiveryCodFeeMax: 100
+    delhiveryCodFeeMax: 100,
+    marketplaceFee: 0
   })
 
   // Serviceability
@@ -126,7 +127,7 @@ export default function Enquiry() {
 
   // Total Payable
   const productTotalAfterCoupon = appliedCoupon ? appliedCoupon.payable : subTotal
-  const totalPayable = prepareData ? prepareData.totalAmount : productTotalAfterCoupon + (shippingInfo.deliveryCharge || 0) + (shippingInfo.codCharge || 0)
+  const totalPayable = prepareData ? prepareData.totalAmount : productTotalAfterCoupon + (shippingInfo.deliveryCharge || 0) + (shippingInfo.codCharge || 0) + (safeNum(codConfig.marketplaceFee) || 0)
   const minLeft = Math.max(0, minAmount - subTotal)
   const codAdvancePercent = safeNum(codConfig.codAdvancePercent) || 10
   const codAdvanceAmount = Math.ceil(safeNum(totalPayable) * (codAdvancePercent / 100))
@@ -704,7 +705,8 @@ export default function Enquiry() {
             shadowfaxCodFee: data.shadowfaxCodFee ?? prev.shadowfaxCodFee,
             delhiveryCodFeePercent: data.delhiveryCodFeePercent ?? prev.delhiveryCodFeePercent,
             delhiveryCodFeeMin: data.delhiveryCodFeeMin ?? prev.delhiveryCodFeeMin,
-            delhiveryCodFeeMax: data.delhiveryCodFeeMax ?? prev.delhiveryCodFeeMax
+            delhiveryCodFeeMax: data.delhiveryCodFeeMax ?? prev.delhiveryCodFeeMax,
+            marketplaceFee: data.marketplaceFee ?? prev.marketplaceFee
           }))
         }
       })
@@ -1269,6 +1271,12 @@ export default function Enquiry() {
                       <span className="ct-summary-val">₹{safeNum(shippingInfo.codCharge).toLocaleString()}</span>
                     </div>
                   )}
+                  {safeNum(codConfig.marketplaceFee) > 0 && (
+                    <div className="ct-summary-row">
+                      <span className="ct-summary-label">Marketplace Fee</span>
+                      <span className="ct-summary-val">₹{safeNum(codConfig.marketplaceFee).toLocaleString()}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="ct-summary-divider" />
                 <div className="ct-summary-total-row">
@@ -1428,6 +1436,12 @@ export default function Enquiry() {
                     <div className="ct-summary-row">
                       <span className="ct-summary-label">COD Service Charge</span>
                       <span className="ct-summary-val">₹{safeNum(shippingInfo.codCharge).toLocaleString()}</span>
+                    </div>
+                  )}
+                  {safeNum(codConfig.marketplaceFee) > 0 && (
+                    <div className="ct-summary-row">
+                      <span className="ct-summary-label">Marketplace Fee</span>
+                      <span className="ct-summary-val">₹{safeNum(codConfig.marketplaceFee).toLocaleString()}</span>
                     </div>
                   )}
                 </div>

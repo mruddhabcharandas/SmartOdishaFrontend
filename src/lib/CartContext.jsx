@@ -130,7 +130,7 @@ export function CartProvider({ children }) {
       console.log('API response:', data)
       
       setCart(data.items || [])
-      notify('Added to cart', 'success')
+      if (!silent) notify('Added to cart', 'success')
       return true
     } catch (err) {
       console.error('addToCart error:', err)

@@ -928,6 +928,7 @@ export default function ProductDetail() {
   });
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [buyNowLoading, setBuyNowLoading] = useState(false);
 
   const variantAttrs = useMemo(() => {
     if (!p) return [];
@@ -1332,8 +1333,13 @@ export default function ProductDetail() {
     if (!isAuthenticated) { navigate('/login', { state: { from: location.pathname + location.search } }); return; }
     if (variantAttrs.length > 0 && !matchedVariant) { notify('Please select all options', 'error'); return; }
     if (matchedVariant && matchedVariant.stock <= 0) { notify('This variant is out of stock', 'error'); return; }
-    const ok = await addToCart({ ...p, minOrderQty: 1 }, matchedVariant || undefined);
-    if (ok) { await refreshCart(); navigate('/order'); }
+    setBuyNowLoading(true);
+    try {
+      const ok = await addToCart({ ...p, minOrderQty: 1 }, matchedVariant || undefined, undefined, true);
+      if (ok) { await refreshCart(); navigate('/order'); }
+    } finally {
+      setBuyNowLoading(false);
+    }
   };
 
   const getProductShareUrl = () => {
@@ -1937,9 +1943,9 @@ export default function ProductDetail() {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
                   Add to Cart
                 </button>
-                <button className="pd-btn-buy" onClick={handleBuyNow} disabled={!canAddToCart}>
+                <button className="pd-btn-buy" onClick={handleBuyNow} disabled={!canAddToCart || buyNowLoading}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10"/></svg>
-                  Buy Now
+                  {buyNowLoading ? 'Preparing…' : 'Buy Now'}
                 </button>
               </>
             )}
@@ -1993,9 +1999,9 @@ export default function ProductDetail() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
               Add to Cart
             </button>
-            <button className="pd-mob-buy" onClick={handleBuyNow} disabled={!canAddToCart}>
+            <button className="pd-mob-buy" onClick={handleBuyNow} disabled={!canAddToCart || buyNowLoading}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10"/></svg>
-              Buy Now
+              {buyNowLoading ? 'Preparing…' : 'Buy Now'}
             </button>
           </>
         )}
@@ -2195,6 +2201,69 @@ export default function ProductDetail() {
       )}
 
       <RecommendationModal isOpen={recOpen} onClose={() => setRecOpen(false)} products={recItems} onAddToCart={handleAddToCart} />
+
+      <AnimatePresence>
+        {buyNowLoading && (
+          <motion.div
+            key="buynow-loader"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            style={{
+              position: 'fixed', inset: 0, zIndex: 9999,
+              background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center'
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.85, y: 10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+              style={{
+                background: '#fff', borderRadius: 24, padding: '36px 32px 30px',
+                width: 300, textAlign: 'center',
+                boxShadow: '0 30px 80px rgba(79,70,229,0.35)'
+              }}
+            >
+              <div style={{ width: 72, height: 72, margin: '0 auto 18px', position: 'relative' }}>
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ repeat: Infinity, duration: 1.1, ease: 'linear' }}
+                  style={{
+                    position: 'absolute', inset: 0, borderRadius: '50%',
+                    border: '6px solid rgba(79,70,229,0.12)',
+                    borderTopColor: '#4f46e5', borderRightColor: '#7c3aed'
+                  }}
+                />
+                <motion.div
+                  animate={{ scale: [1, 1.15, 1] }}
+                  transition={{ repeat: Infinity, duration: 1.2 }}
+                  style={{
+                    position: 'absolute', inset: 0, display: 'flex',
+                    alignItems: 'center', justifyContent: 'center', fontSize: 28
+                  }}
+                >⚡</motion.div>
+              </div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
+                Preparing your order
+              </div>
+              <div style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.5 }}>
+                Taking you to a secure checkout…
+              </div>
+              <div style={{ marginTop: 20, height: 4, borderRadius: 999, background: 'rgba(79,70,229,0.12)', overflow: 'hidden' }}>
+                <motion.div
+                  animate={{ x: ['-100%', '200%'] }}
+                  transition={{ repeat: Infinity, duration: 1.4, ease: 'easeInOut' }}
+                  style={{ width: '55%', height: '100%', borderRadius: 999, background: 'linear-gradient(90deg,#4f46e5,#7c3aed)' }}
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

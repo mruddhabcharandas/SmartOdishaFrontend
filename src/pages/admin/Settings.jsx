@@ -38,6 +38,7 @@ export default function Settings() {
   const [delhiveryCodFeePercent, setDelhiveryCodFeePercent] = useState('')
   const [delhiveryCodFeeMin, setDelhiveryCodFeeMin] = useState('')
   const [delhiveryCodFeeMax, setDelhiveryCodFeeMax] = useState('')
+  const [marketplaceFee, setMarketplaceFee] = useState('')
   const [saveCodLoading, setSaveCodLoading] = useState(false)
 
   useEffect(() => {
@@ -67,6 +68,7 @@ export default function Settings() {
         setDelhiveryCodFeePercent(data.delhiveryCodFeePercent ?? 5)
         setDelhiveryCodFeeMin(data.delhiveryCodFeeMin ?? 40)
         setDelhiveryCodFeeMax(data.delhiveryCodFeeMax ?? 100)
+        setMarketplaceFee(data.marketplaceFee ?? 0)
       } catch (e) {
         setError('Could not load settings.')
       } finally {
@@ -193,7 +195,8 @@ export default function Settings() {
       shadowfaxCodFee: Number(shadowfaxCodFee),
       delhiveryCodFeePercent: Number(delhiveryCodFeePercent),
       delhiveryCodFeeMin: Number(delhiveryCodFeeMin),
-      delhiveryCodFeeMax: Number(delhiveryCodFeeMax)
+      delhiveryCodFeeMax: Number(delhiveryCodFeeMax),
+      marketplaceFee: Number(marketplaceFee)
     }
     for (const [key, val] of Object.entries(nums)) {
       if (isNaN(val) || val < 0) {
@@ -606,6 +609,18 @@ export default function Settings() {
                     placeholder="e.g. 100"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">
+                  Marketplace Fee (₹ flat per order)
+                </label>
+                <input
+                  type="number"
+                  value={marketplaceFee}
+                  onChange={(e) => setMarketplaceFee(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="e.g. 5"
+                />
               </div>
               <button
                 type="button"
