@@ -849,6 +849,15 @@ export default function ProductDetail() {
         if (data && data.freeDeliveryAbove !== undefined) {
           setFreeDeliveryAbove(Number(data.freeDeliveryAbove));
         }
+        if (data) {
+          setCodConfig(prev => ({
+            activeDeliveryChannel: data.activeDeliveryChannel ?? prev.activeDeliveryChannel,
+            shadowfaxCodFee: data.shadowfaxCodFee ?? prev.shadowfaxCodFee,
+            delhiveryCodFeePercent: data.delhiveryCodFeePercent ?? prev.delhiveryCodFeePercent,
+            delhiveryCodFeeMin: data.delhiveryCodFeeMin ?? prev.delhiveryCodFeeMin,
+            delhiveryCodFeeMax: data.delhiveryCodFeeMax ?? prev.delhiveryCodFeeMax
+          }));
+        }
       })
       .catch(err => console.error("Failed to load settings:", err));
   }, []);
@@ -910,6 +919,13 @@ export default function ProductDetail() {
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [activeTab, setActiveTab] = useState('highlights');
   const [freeDeliveryAbove, setFreeDeliveryAbove] = useState(999);
+  const [codConfig, setCodConfig] = useState({
+    activeDeliveryChannel: 'SHADOWFAX',
+    shadowfaxCodFee: 9,
+    delhiveryCodFeePercent: 5,
+    delhiveryCodFeeMin: 40,
+    delhiveryCodFeeMax: 100
+  });
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -1142,7 +1158,10 @@ export default function ProductDetail() {
       const now = new Date();
       const addDays = (d, n) => { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; };
       const isFree = (currentPrice || minPrice) >= freeDeliveryAbove;
-      const codCharge = Math.min(Math.max(Math.round((currentPrice || minPrice) * 0.05), 40), 100);
+      const amt = currentPrice || minPrice;
+      const codCharge = codConfig.activeDeliveryChannel === 'DELHIVERY'
+        ? Math.min(Math.max(Math.round(amt * (codConfig.delhiveryCodFeePercent || 5) / 100), codConfig.delhiveryCodFeeMin || 40), codConfig.delhiveryCodFeeMax || 100)
+        : (codConfig.shadowfaxCodFee || 9);
       setDeliveryInfo({ serviceable: true, message: 'Delivery available', etaStart: addDays(now, 3), etaEnd: addDays(now, 5), deliveryCharge: 85, codCharge, codFinalCharge: 85 + codCharge, isFreeDelivery: isFree });
     } finally { setCheckingDelivery(false); }
   };

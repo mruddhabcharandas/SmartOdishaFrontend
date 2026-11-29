@@ -32,6 +32,14 @@ export default function Settings() {
   const [autoFallbackDelivery, setAutoFallbackDelivery] = useState(true)
   const [saveCourierLoading, setSaveCourierLoading] = useState(false)
 
+  // COD Charges state
+  const [codAdvancePercent, setCodAdvancePercent] = useState('')
+  const [shadowfaxCodFee, setShadowfaxCodFee] = useState('')
+  const [delhiveryCodFeePercent, setDelhiveryCodFeePercent] = useState('')
+  const [delhiveryCodFeeMin, setDelhiveryCodFeeMin] = useState('')
+  const [delhiveryCodFeeMax, setDelhiveryCodFeeMax] = useState('')
+  const [saveCodLoading, setSaveCodLoading] = useState(false)
+
   useEffect(() => {
     const load = async () => {
       setLoading(true)
@@ -53,6 +61,12 @@ export default function Settings() {
         setShadowfaxEnabled(data.shadowfaxEnabled !== false)
         setPrimaryDeliveryChannel(data.primaryDeliveryChannel || 'SHADOWFAX')
         setAutoFallbackDelivery(data.autoFallbackDelivery !== false)
+
+        setCodAdvancePercent(data.codAdvancePercent ?? 10)
+        setShadowfaxCodFee(data.shadowfaxCodFee ?? 9)
+        setDelhiveryCodFeePercent(data.delhiveryCodFeePercent ?? 5)
+        setDelhiveryCodFeeMin(data.delhiveryCodFeeMin ?? 40)
+        setDelhiveryCodFeeMax(data.delhiveryCodFeeMax ?? 100)
       } catch (e) {
         setError('Could not load settings.')
       } finally {
@@ -170,6 +184,40 @@ export default function Settings() {
       notify(err.response?.data?.error || 'Failed to update delivery settings', 'error')
     } finally {
       setSaveSettingsLoading(false)
+    }
+  }
+
+  const handleSaveCodSettings = async () => {
+    const nums = {
+      codAdvancePercent: Number(codAdvancePercent),
+      shadowfaxCodFee: Number(shadowfaxCodFee),
+      delhiveryCodFeePercent: Number(delhiveryCodFeePercent),
+      delhiveryCodFeeMin: Number(delhiveryCodFeeMin),
+      delhiveryCodFeeMax: Number(delhiveryCodFeeMax)
+    }
+    for (const [key, val] of Object.entries(nums)) {
+      if (isNaN(val) || val < 0) {
+        notify(`Please enter a valid value for ${key}`, 'error')
+        return
+      }
+    }
+    if (nums.codAdvancePercent > 100 || nums.delhiveryCodFeePercent > 100) {
+      notify('COD percentage values must be between 0 and 100', 'error')
+      return
+    }
+    if (nums.delhiveryCodFeeMin > nums.delhiveryCodFeeMax) {
+      notify('Delhivery COD minimum cannot be greater than maximum', 'error')
+      return
+    }
+    setSaveCodLoading(true)
+    try {
+      await api.put('/api/admin/settings', nums)
+      setData(prev => prev ? { ...prev, ...nums } : prev)
+      notify('COD charge settings updated successfully', 'success')
+    } catch (err) {
+      notify(err.response?.data?.error || 'Failed to update COD settings', 'error')
+    } finally {
+      setSaveCodLoading(false)
     }
   }
 
@@ -483,6 +531,89 @@ export default function Settings() {
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition"
               >
                 {saveSettingsLoading ? 'Saving...' : 'Save Delivery Settings'}
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-3">
+            <div className="text-xs font-bold text-gray-400 uppercase tracking-wide">
+              COD Charges
+            </div>
+            <p className="text-[11px] text-gray-500 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+              ℹ️ <strong>Note:</strong> COD advance is the amount collected online at checkout; the rest is collected on delivery. Shadowfax charges a flat COD fee, while Delhivery charges a percentage (with min/max caps).
+            </p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    COD Advance Percent (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={codAdvancePercent}
+                    onChange={(e) => setCodAdvancePercent(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. 10"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    Shadowfax COD Fee (₹ flat)
+                  </label>
+                  <input
+                    type="number"
+                    value={shadowfaxCodFee}
+                    onChange={(e) => setShadowfaxCodFee(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. 9"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    Delhivery COD Fee (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={delhiveryCodFeePercent}
+                    onChange={(e) => setDelhiveryCodFeePercent(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. 5"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    Delhivery COD Min (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={delhiveryCodFeeMin}
+                    onChange={(e) => setDelhiveryCodFeeMin(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. 40"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    Delhivery COD Max (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={delhiveryCodFeeMax}
+                    onChange={(e) => setDelhiveryCodFeeMax(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. 100"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSaveCodSettings}
+                disabled={saveCodLoading}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition"
+              >
+                {saveCodLoading ? 'Saving...' : 'Save COD Settings'}
               </button>
             </div>
           </div>

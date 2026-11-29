@@ -102,6 +102,14 @@ export default function Enquiry() {
   })
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('CASHFREE') // 'CASHFREE' or 'COD'
   const [freeDeliveryAbove, setFreeDeliveryAbove] = useState(999)
+  const [codConfig, setCodConfig] = useState({
+    codAdvancePercent: 10,
+    activeDeliveryChannel: 'SHADOWFAX',
+    shadowfaxCodFee: 9,
+    delhiveryCodFeePercent: 5,
+    delhiveryCodFeeMin: 40,
+    delhiveryCodFeeMax: 100
+  })
 
   // Serviceability
   const [svc, setSvc] = useState({ loading: false, available: null, cod: null, etaStart: null, etaEnd: null, error: '' })
@@ -120,6 +128,8 @@ export default function Enquiry() {
   const productTotalAfterCoupon = appliedCoupon ? appliedCoupon.payable : subTotal
   const totalPayable = prepareData ? prepareData.totalAmount : productTotalAfterCoupon + (shippingInfo.deliveryCharge || 0) + (shippingInfo.codCharge || 0)
   const minLeft = Math.max(0, minAmount - subTotal)
+  const codAdvancePercent = safeNum(codConfig.codAdvancePercent) || 10
+  const codAdvanceAmount = Math.ceil(safeNum(totalPayable) * (codAdvancePercent / 100))
 
   // Address Functions
   const loadAddresses = async () => {
@@ -200,7 +210,11 @@ export default function Enquiry() {
       console.error('Failed to calculate shipping:', err)
       const isPrepaidFree = orderAmt >= freeDeliveryAbove && paymentMethod === 'CASHFREE'
       const deliveryCharge = isPrepaidFree ? 0 : 85
-      const codCharge = paymentMethod === 'COD' ? Math.min(Math.max(Math.round(orderAmt * 0.05), 40), 100) : 0
+      const codCharge = paymentMethod === 'COD'
+        ? (codConfig.activeDeliveryChannel === 'DELHIVERY'
+            ? Math.min(Math.max(Math.round(orderAmt * (safeNum(codConfig.delhiveryCodFeePercent) || 5) / 100), safeNum(codConfig.delhiveryCodFeeMin) || 40), safeNum(codConfig.delhiveryCodFeeMax) || 100)
+            : (safeNum(codConfig.shadowfaxCodFee) || 9))
+        : 0
       const finalCharge = deliveryCharge + codCharge
       
       setShippingInfo({
@@ -682,6 +696,16 @@ export default function Enquiry() {
       .then(({ data }) => {
         if (data && data.freeDeliveryAbove !== undefined) {
           setFreeDeliveryAbove(Number(data.freeDeliveryAbove))
+        }
+        if (data) {
+          setCodConfig(prev => ({
+            codAdvancePercent: data.codAdvancePercent ?? prev.codAdvancePercent,
+            activeDeliveryChannel: data.activeDeliveryChannel ?? prev.activeDeliveryChannel,
+            shadowfaxCodFee: data.shadowfaxCodFee ?? prev.shadowfaxCodFee,
+            delhiveryCodFeePercent: data.delhiveryCodFeePercent ?? prev.delhiveryCodFeePercent,
+            delhiveryCodFeeMin: data.delhiveryCodFeeMin ?? prev.delhiveryCodFeeMin,
+            delhiveryCodFeeMax: data.delhiveryCodFeeMax ?? prev.delhiveryCodFeeMax
+          }))
         }
       })
       .catch(err => console.error("Failed to load settings:", err))
@@ -1264,15 +1288,15 @@ export default function Enquiry() {
                     gap: '8px'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 700 }}>COD Advance (15%)</span>
+                      <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 700 }}>COD Advance ({codAdvancePercent}%)</span>
                       <span style={{ fontSize: '15px', fontWeight: 800, color: '#4f46e5' }}>
-                        ₹{safeNum(Math.ceil(safeNum(totalPayable) * 0.15)).toLocaleString()}
+                        ₹{safeNum(codAdvanceAmount).toLocaleString()}
                       </span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Remaining on Delivery</span>
                       <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                        ₹{safeNum(safeNum(totalPayable) - Math.ceil(safeNum(totalPayable) * 0.15)).toLocaleString()}
+                        ₹{Math.max(0, safeNum(totalPayable) - safeNum(codAdvanceAmount)).toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -1376,7 +1400,7 @@ export default function Enquiry() {
                     </>
                   ) : isRecalculating ? (
                     "Updating Charges..."
-                  ) : selectedPaymentMethod === 'COD' ? `Pay ${Math.ceil(safeNum(totalPayable) * 0.15) > 0 ? `₹${safeNum(Math.ceil(safeNum(totalPayable) * 0.15)).toLocaleString()} Advance & ` : ''}Place Order` : `Pay ₹${safeNum(totalPayable).toLocaleString()}`}
+                  ) : selectedPaymentMethod === 'COD' ? `Pay ${safeNum(codAdvanceAmount) > 0 ? `₹${safeNum(codAdvanceAmount).toLocaleString()} Advance & ` : ''}Place Order` : `Pay ₹${safeNum(totalPayable).toLocaleString()}`}
                 </button>
                 <div className="ct-secure-note">
                   <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
@@ -1425,15 +1449,15 @@ export default function Enquiry() {
                     gap: '8px'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 700 }}>COD Advance (15%)</span>
+                      <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 700 }}>COD Advance ({codAdvancePercent}%)</span>
                       <span style={{ fontSize: '15px', fontWeight: 800, color: '#4f46e5' }}>
-                        ₹{safeNum(Math.ceil(safeNum(totalPayable) * 0.15)).toLocaleString()}
+                        ₹{safeNum(codAdvanceAmount).toLocaleString()}
                       </span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Remaining on Delivery</span>
                       <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                        ₹{safeNum(safeNum(totalPayable) - Math.ceil(safeNum(totalPayable) * 0.15)).toLocaleString()}
+                        ₹{Math.max(0, safeNum(totalPayable) - safeNum(codAdvanceAmount)).toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -1535,7 +1559,7 @@ export default function Enquiry() {
                     </>
                   ) : isRecalculating ? (
                     "Updating Charges..."
-                  ) : selectedPaymentMethod === 'COD' ? `Pay ${Math.ceil(safeNum(totalPayable) * 0.15) > 0 ? `₹${safeNum(Math.ceil(safeNum(totalPayable) * 0.15)).toLocaleString()} Advance & ` : ''}Place Order` : `Pay ₹${safeNum(totalPayable).toLocaleString()}`}
+                  ) : selectedPaymentMethod === 'COD' ? `Pay ${safeNum(codAdvanceAmount) > 0 ? `₹${safeNum(codAdvanceAmount).toLocaleString()} Advance & ` : ''}Place Order` : `Pay ₹${safeNum(totalPayable).toLocaleString()}`}
                 </button>
                 <div className="ct-secure-note">
                   <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>

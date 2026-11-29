@@ -15,7 +15,6 @@ export default function Home() {
   const [products, setProducts] = useState([])
   const [heroSlides, setHeroSlides] = useState([])
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
-  const [freeDeliveryAbove, setFreeDeliveryAbove] = useState(999)
 
   useEffect(() => {
     setSEO('SmartOdisha | Premium Shopping Destination', 'Your premium destination for quality products from trusted local stores in Odisha.')
@@ -31,11 +30,6 @@ export default function Home() {
     api.get('/api/public/stores').then(({ data }) => setStores(data?.filter(store => store.isPopular) || [])).catch(() => setStores([]))
     api.get('/api/products?limit=12').then(({ data }) => setProducts(data?.items || [])).catch(() => setProducts([]))
     api.get('/api/public/hero-slides').then(({ data }) => setHeroSlides(data || [])).catch(() => setHeroSlides([]))
-    api.get('/api/public/settings').then(({ data }) => {
-      if (data && data.freeDeliveryAbove !== undefined) {
-        setFreeDeliveryAbove(Number(data.freeDeliveryAbove))
-      }
-    }).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -48,13 +42,13 @@ export default function Home() {
 
   const tickerLoop = useMemo(() => {
     const neutral = [
-      { key: 'n1', label: `Free Delivery on Orders Above ₹${freeDeliveryAbove}`, pill: 'FREE SHIPPING' },
+      { key: 'n1', label: 'Free Delivery on Orders Above ₹499*', pill: 'FREE SHIPPING' },
       { key: 'n2', label: 'COD Available Across Odisha', pill: 'CASH ON DELIVERY' },
       { key: 'n3', label: '7-Day Easy Returns', pill: 'HASSLE-FREE' },
       { key: 'n4', label: '100% Secure Payments', pill: 'TRUSTED' }
     ]
     return [...neutral, ...neutral]
-  }, [freeDeliveryAbove])
+  }, [])
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -1028,7 +1022,7 @@ export default function Home() {
           </div>
           <div className="feature-text">
             <h4>Free Delivery</h4>
-            <p>On orders above ₹{freeDeliveryAbove}</p>
+            <p>On orders above ₹499 • T&C apply</p>
           </div>
         </div>
         <div className="feature-card">

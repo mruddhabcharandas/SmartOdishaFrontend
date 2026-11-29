@@ -137,6 +137,19 @@ export default function SupportTickets() {
     }
   }
 
+  const getOrderTracking = (order) => {
+    if (!order) return { providerLabel: 'Courier Tracking', waybill: '', status: '', url: '' }
+    const provider = order.shipping?.provider || (order.shadowfaxAwb ? 'SHADOWFAX' : (order.delhiveryWaybill ? 'DELHIVERY' : null))
+    const waybill = order.shipping?.waybill || order.delhiveryTracking?.waybill || order.shadowfaxAwb || order.delhiveryWaybill || ''
+    const status = order.shipping?.status || order.delhiveryTracking?.status || order.status || ''
+    const isShadowfax = provider === 'SHADOWFAX'
+    const providerLabel = isShadowfax ? 'Shadowfax Tracking' : (provider === 'DELHIVERY' ? 'Delhivery Tracking' : 'Courier Tracking')
+    const url = order.shipping?.trackingUrl || (waybill
+      ? (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}` : `https://www.delhivery.com/track/package/${waybill}`)
+      : '')
+    return { providerLabel, waybill, status, url, isShadowfax, hasProvider: Boolean(provider) }
+  }
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-2 sm:px-4 py-4">
       {/* Header */}
@@ -676,30 +689,30 @@ export default function SupportTickets() {
 
                 <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-                    Delhivery Tracking
+                    {getOrderTracking(selectedOrderModal).providerLabel}
                   </span>
                   <div className="text-xs space-y-1">
                     <div className="flex justify-between">
                       <span className="text-slate-600">AWB Waybill:</span>
                       <span className="font-mono font-bold text-slate-900">
-                        {selectedOrderModal.delhiveryTracking?.waybill || 'Not yet dispatched'}
+                        {getOrderTracking(selectedOrderModal).waybill || 'Not yet dispatched'}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Shipment Status:</span>
                       <span className="font-bold text-indigo-700">
-                        {selectedOrderModal.delhiveryTracking?.status || selectedOrderModal.status}
+                        {getOrderTracking(selectedOrderModal).status || selectedOrderModal.status}
                       </span>
                     </div>
-                    {selectedOrderModal.delhiveryTracking?.waybill && (
+                    {getOrderTracking(selectedOrderModal).url && (
                       <div className="pt-1">
                         <a
-                          href={`https://www.delhivery.com/track/package/${selectedOrderModal.delhiveryTracking.waybill}`}
+                          href={getOrderTracking(selectedOrderModal).url}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[11px] text-blue-600 hover:text-blue-800 underline font-semibold flex items-center gap-1"
                         >
-                          <span>Track on Delhivery Portal</span> ↗
+                          <span>Track on {getOrderTracking(selectedOrderModal).isShadowfax ? 'Shadowfax' : 'Delhivery'} Portal</span> ↗
                         </a>
                       </div>
                     )}
