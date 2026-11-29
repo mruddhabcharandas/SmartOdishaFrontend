@@ -932,7 +932,7 @@ export default function Home() {
 
       {/* Top Ticker */}
       <div className="top-ticker">
-        <span>✦ Free Delivery on ₹{freeDeliveryAbove}+ • 7-Day Returns • 100% Secure Checkout</span>
+        <span>✦ Free Delivery over ₹499 (selected orders) • T&C Apply • 7-Day Returns</span>
         <div className="ticker-right">
           <Link to="/orders" className="ticker-link">Track Order</Link>
           <a href={`https://wa.me/${CONFIG.SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="ticker-link">24/7 Support</a>
