@@ -119,7 +119,7 @@ export default function Enquiry() {
   const [appliedCoupon, setAppliedCoupon] = useState(location.state?.appliedCoupon || null)
   const [couponError, setCouponError] = useState('')
   const [isApplying, setIsApplying] = useState(false)
-  const couponDiscount = appliedCoupon ? appliedCoupon.discount : 0
+  const couponDiscount = Math.floor(appliedCoupon ? safeNum(appliedCoupon.discount) : 0)
   const [availableCoupons, setAvailableCoupons] = useState([])
   const [showAvailableCoupons, setShowAvailableCoupons] = useState(false)
 
@@ -175,8 +175,13 @@ export default function Enquiry() {
   const razorpaySdkLoaded = useRef(false)
 
   // Total Payable
-  const productTotalAfterCoupon = appliedCoupon ? appliedCoupon.payable : subTotal
-  const totalPayable = prepareData ? prepareData.totalAmount : productTotalAfterCoupon + (shippingInfo.deliveryCharge || 0) + (shippingInfo.codCharge || 0) + (safeNum(codConfig.marketplaceFee) || 0)
+  const productTotalAfterCoupon = Math.ceil(appliedCoupon ? safeNum(appliedCoupon.payable) : safeNum(subTotal))
+  const deliveryFeeRounded = Math.ceil(safeNum(shippingInfo.deliveryCharge))
+  const codFeeRounded = selectedPaymentMethod === 'COD' ? Math.ceil(safeNum(shippingInfo.codCharge)) : 0
+  const marketplaceFeeRounded = Math.ceil(safeNum(codConfig.marketplaceFee))
+  const totalPayable = prepareData
+    ? Math.ceil(safeNum(prepareData.totalAmount))
+    : Math.ceil(productTotalAfterCoupon + deliveryFeeRounded + codFeeRounded + marketplaceFeeRounded)
   const minLeft = Math.max(0, minAmount - subTotal)
   const codAdvancePercent = safeNum(codConfig.codAdvancePercent) || 10
   const codAdvanceAmount = Math.ceil(safeNum(totalPayable) * (codAdvancePercent / 100))
@@ -247,13 +252,15 @@ export default function Enquiry() {
         products
       })
       
+      const roundedDel = Math.ceil(safeNum(data.delivery_charge))
+      const roundedCod = Math.ceil(safeNum(data.cod_charge))
       setShippingInfo({
         loading: false,
-        deliveryCharge: data.delivery_charge || 0,
-        codCharge: data.cod_charge || 0,
-        finalCharge: data.final_charge || 0,
+        deliveryCharge: roundedDel,
+        codCharge: roundedCod,
+        finalCharge: Math.ceil(roundedDel + roundedCod),
         codAvailable: data.cod_available !== false,
-        isFreeDelivery: data.final_charge === 0 && paymentMethod === 'CASHFREE',
+        isFreeDelivery: roundedDel === 0 && roundedCod === 0 && paymentMethod === 'CASHFREE',
         deliveryAvailable: true
       })
     } catch (err) {
@@ -262,10 +269,10 @@ export default function Enquiry() {
       const deliveryCharge = isPrepaidFree ? 0 : 85
       const codCharge = paymentMethod === 'COD'
         ? (codConfig.activeDeliveryChannel === 'DELHIVERY'
-            ? Math.min(Math.max(Math.round(orderAmt * (safeNum(codConfig.delhiveryCodFeePercent) || 5) / 100), safeNum(codConfig.delhiveryCodFeeMin) || 40), safeNum(codConfig.delhiveryCodFeeMax) || 100)
-            : (safeNum(codConfig.shadowfaxCodFee) || 9))
+            ? Math.min(Math.max(Math.ceil(orderAmt * (safeNum(codConfig.delhiveryCodFeePercent) || 5) / 100), safeNum(codConfig.delhiveryCodFeeMin) || 40), safeNum(codConfig.delhiveryCodFeeMax) || 100)
+            : Math.ceil(safeNum(codConfig.shadowfaxCodFee) || 9))
         : 0
-      const finalCharge = deliveryCharge + codCharge
+      const finalCharge = Math.ceil(deliveryCharge + codCharge)
       
       setShippingInfo({
         loading: false,
@@ -1335,19 +1342,19 @@ export default function Enquiry() {
                   <div className="ct-summary-row">
                     <span className="ct-summary-label">Delivery Charge</span>
                     <span className="ct-summary-val">
-                      {shippingInfo.isFreeDelivery || shippingInfo.deliveryCharge === 0 ? <span className="green">FREE</span> : `₹${safeNum(shippingInfo.deliveryCharge).toLocaleString()}`}
+                      {shippingInfo.isFreeDelivery || deliveryFeeRounded === 0 ? <span className="green">FREE</span> : `₹${deliveryFeeRounded.toLocaleString()}`}
                     </span>
                   </div>
-                  {selectedPaymentMethod === 'COD' && shippingInfo.codCharge > 0 && (
+                  {selectedPaymentMethod === 'COD' && codFeeRounded > 0 && (
                     <div className="ct-summary-row">
                       <span className="ct-summary-label">COD Service Charge</span>
-                      <span className="ct-summary-val">₹{safeNum(shippingInfo.codCharge).toLocaleString()}</span>
+                      <span className="ct-summary-val">₹{codFeeRounded.toLocaleString()}</span>
                     </div>
                   )}
-                  {safeNum(codConfig.marketplaceFee) > 0 && (
+                  {marketplaceFeeRounded > 0 && (
                     <div className="ct-summary-row">
                       <span className="ct-summary-label">Marketplace Fee</span>
-                      <span className="ct-summary-val">₹{safeNum(codConfig.marketplaceFee).toLocaleString()}</span>
+                      <span className="ct-summary-val">₹{marketplaceFeeRounded.toLocaleString()}</span>
                     </div>
                   )}
                 </div>
@@ -1502,19 +1509,19 @@ export default function Enquiry() {
                   <div className="ct-summary-row">
                     <span className="ct-summary-label">Delivery Charge</span>
                     <span className="ct-summary-val">
-                      {shippingInfo.isFreeDelivery || shippingInfo.deliveryCharge === 0 ? <span className="green">FREE</span> : `₹${safeNum(shippingInfo.deliveryCharge).toLocaleString()}`}
+                      {shippingInfo.isFreeDelivery || deliveryFeeRounded === 0 ? <span className="green">FREE</span> : `₹${deliveryFeeRounded.toLocaleString()}`}
                     </span>
                   </div>
-                  {selectedPaymentMethod === 'COD' && shippingInfo.codCharge > 0 && (
+                  {selectedPaymentMethod === 'COD' && codFeeRounded > 0 && (
                     <div className="ct-summary-row">
                       <span className="ct-summary-label">COD Service Charge</span>
-                      <span className="ct-summary-val">₹{safeNum(shippingInfo.codCharge).toLocaleString()}</span>
+                      <span className="ct-summary-val">₹{codFeeRounded.toLocaleString()}</span>
                     </div>
                   )}
-                  {safeNum(codConfig.marketplaceFee) > 0 && (
+                  {marketplaceFeeRounded > 0 && (
                     <div className="ct-summary-row">
                       <span className="ct-summary-label">Marketplace Fee</span>
-                      <span className="ct-summary-val">₹{safeNum(codConfig.marketplaceFee).toLocaleString()}</span>
+                      <span className="ct-summary-val">₹{marketplaceFeeRounded.toLocaleString()}</span>
                     </div>
                   )}
                 </div>

@@ -995,12 +995,12 @@ export default function ProductDetail() {
       const av = p.variants.filter(v => v.isActive !== false && safeNum(v.originalStorePrice ?? v.price ?? 0) > 0);
       base = av.length === 0 ? safeNum(p.originalStorePrice ?? p.price ?? 0) : Math.min(...av.map(v => safeNum(v.originalStorePrice ?? v.price ?? 0)));
     }
-    return base * (1 + safeNum(p?.store?.storePercentage ?? 0) / 100);
+    return Math.round(base * (1 + safeNum(p?.store?.storePercentage ?? 0) / 100));
   }, [p]);
 
   const currentPrice = useMemo(() => {
     const base = matchedVariant ? safeNum(matchedVariant.originalStorePrice ?? matchedVariant.price ?? 0) : safeNum(p?.originalStorePrice ?? p?.price ?? 0);
-    return base * (1 + safeNum(p?.store?.storePercentage ?? 0) / 100);
+    return Math.round(base * (1 + safeNum(p?.store?.storePercentage ?? 0) / 100));
   }, [matchedVariant, p]);
 
   const currentMrp = useMemo(() => {
@@ -1150,10 +1150,10 @@ export default function ProductDetail() {
         message: serviceRes.data.delivery_available ? 'Delivery available' : 'Not available',
         etaStart: addDays(now, eta),
         etaEnd: addDays(now, eta + 2),
-        deliveryCharge: prepaidCalcRes.data.delivery_charge,
-        codCharge: codCalcRes.data.cod_charge,
-        codFinalCharge: codCalcRes.data.final_charge,
-        isFreeDelivery: prepaidCalcRes.data.final_charge === 0
+        deliveryCharge: Math.ceil(Number(prepaidCalcRes.data.delivery_charge || 0)),
+        codCharge: Math.ceil(Number(codCalcRes.data.cod_charge || 0)),
+        codFinalCharge: Math.ceil(Number(codCalcRes.data.final_charge || 0)),
+        isFreeDelivery: Math.ceil(Number(prepaidCalcRes.data.final_charge || 0)) === 0
       });
     } catch {
       const now = new Date();
@@ -1161,8 +1161,8 @@ export default function ProductDetail() {
       const isFree = (currentPrice || minPrice) >= freeDeliveryAbove;
       const amt = currentPrice || minPrice;
       const codCharge = codConfig.activeDeliveryChannel === 'DELHIVERY'
-        ? Math.min(Math.max(Math.round(amt * (codConfig.delhiveryCodFeePercent || 5) / 100), codConfig.delhiveryCodFeeMin || 40), codConfig.delhiveryCodFeeMax || 100)
-        : (codConfig.shadowfaxCodFee || 9);
+        ? Math.min(Math.max(Math.ceil(amt * (codConfig.delhiveryCodFeePercent || 5) / 100), codConfig.delhiveryCodFeeMin || 40), codConfig.delhiveryCodFeeMax || 100)
+        : Math.ceil(codConfig.shadowfaxCodFee || 9);
       setDeliveryInfo({ serviceable: true, message: 'Delivery available', etaStart: addDays(now, 3), etaEnd: addDays(now, 5), deliveryCharge: 85, codCharge, codFinalCharge: 85 + codCharge, isFreeDelivery: isFree });
     } finally { setCheckingDelivery(false); }
   };
@@ -1868,7 +1868,7 @@ export default function ProductDetail() {
                       </div>
                       <div className="pd-del-details">
                         {deliveryInfo.codAvailable ? '✓ Cash on Delivery available' : '✗ Cash on Delivery not available'}
-                        {deliveryInfo.deliveryCharge > 0 ? ` · Delivery Charge: ₹${deliveryInfo.deliveryCharge}` : ' · Free Delivery'}
+                        {deliveryInfo.deliveryCharge > 0 ? ` · Delivery Charge: ₹${Math.ceil(Number(deliveryInfo.deliveryCharge || 0))}` : ' · Free Delivery'}
                       </div>
                     </div>
                   ) : (
