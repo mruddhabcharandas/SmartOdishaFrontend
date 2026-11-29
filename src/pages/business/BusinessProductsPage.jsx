@@ -1,10 +1,41 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import api from '../../lib/api'
 import { useToast } from '../../components/Toast'
 import ConfirmModal from '../../components/ConfirmModal'
 import ImageUpload from '../../components/ImageUpload'
 import LoadingSpinner from '../../components/LoadingSpinner'
+
+let specSeq = 1
+const makeSpecRow = (key = '', value = '') => ({
+  _uid: `spec_${Date.now()}_${specSeq++}`,
+  key,
+  value
+})
+
+const toSpecRows = (specs) => {
+  if (Array.isArray(specs)) {
+    return specs.map(s => makeSpecRow(s?.key || '', s?.value || ''))
+  }
+  if (specs && typeof specs === 'object') {
+    return Object.entries(specs).map(([k, v]) => makeSpecRow(k, v == null ? '' : String(v)))
+  }
+  return []
+}
+
+const serializeSpecRows = (specs) => {
+  if (Array.isArray(specs)) {
+    return specs
+      .map(s => ({ key: String(s?.key || '').trim(), value: String(s?.value || '').trim() }))
+      .filter(s => s.key)
+  }
+  if (specs && typeof specs === 'object') {
+    return Object.entries(specs)
+      .map(([key, value]) => ({ key: key.trim(), value: String(value || '').trim() }))
+      .filter(s => s.key)
+  }
+  return []
+}
 
 const emptyForm = {
   name: '',
@@ -19,17 +50,423 @@ const emptyForm = {
   width: '',
   height: '',
   gst: '',
+  hsnCode: '',
   imageUrls: [],
   description: '',
   highlights: [],
-  specifications: {},
+  specifications: [],
   section: '',
   variantDisplayType: 'selector'
 }
 
+const INPUT_CLS =
+  'w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all'
+const LABEL_CLS = 'block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5'
+
+function ImageGallery({ urls, onChange }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2.5">
+        {urls.map((url, i) => (
+          <div key={`${url}_${i}`} className="group relative rounded-xl overflow-hidden border border-slate-200 shadow-xs">
+            <img src={url} alt="" className="h-20 w-20 object-cover bg-slate-50" />
+            <button
+              type="button"
+              onClick={() => onChange(urls.filter((_, idx) => idx !== i))}
+              className="absolute -top-1 -right-1 w-5 h-5 bg-rose-600 text-white rounded-full text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-xs"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <ImageUpload multiple onUploaded={(url) => onChange([...(urls || []), url])} />
+    </div>
+  )
+}
+
+function ProductFormFields({ data, setData, isEdit, brands, categories, subcategories, sections }) {
+  const specRows = Array.isArray(data.specifications) ? data.specifications : toSpecRows(data.specifications)
+
+  const addHighlight = () => {
+    setData(prev => ({ ...prev, highlights: [...(prev.highlights || []), ''] }))
+  }
+  const removeHighlight = (index) => {
+    setData(prev => ({ ...prev, highlights: (prev.highlights || []).filter((_, i) => i !== index) }))
+  }
+  const updateHighlight = (index, value) => {
+    setData(prev => {
+      const next = [...(prev.highlights || [])]
+      next[index] = value
+      return { ...prev, highlights: next }
+    })
+  }
+
+  const addSpec = () => {
+    setData(prev => {
+      const current = Array.isArray(prev.specifications) ? prev.specifications : toSpecRows(prev.specifications)
+      return { ...prev, specifications: [...current, makeSpecRow('', '')] }
+    })
+  }
+  const removeSpec = (uid) => {
+    setData(prev => {
+      const current = Array.isArray(prev.specifications) ? prev.specifications : toSpecRows(prev.specifications)
+      return { ...prev, specifications: current.filter(s => s._uid !== uid) }
+    })
+  }
+  const updateSpecField = (uid, field, val) => {
+    setData(prev => {
+      const current = Array.isArray(prev.specifications) ? prev.specifications : toSpecRows(prev.specifications)
+      return {
+        ...prev,
+        specifications: current.map(s => (s._uid === uid ? { ...s, [field]: val } : s))
+      }
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Basic Info */}
+      <div className="space-y-4">
+        <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
+          <span>🏷️</span> Basic Information
+        </div>
+        <div>
+          <label className={LABEL_CLS}>Product Title / Name *</label>
+          <input
+            className={INPUT_CLS}
+            placeholder="e.g. Handmade Sambalpuri Cotton Saree"
+            value={data.name || ''}
+            onChange={e => {
+              const val = e.target.value
+              setData(prev => ({ ...prev, name: val }))
+            }}
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className={LABEL_CLS}>Brand</label>
+            <select
+              className={INPUT_CLS}
+              value={data.brandId || ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, brandId: val }))
+              }}
+            >
+              <option value="">No Brand</option>
+              {brands.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Category *</label>
+            <select
+              className={INPUT_CLS}
+              value={data.categoryId || ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, categoryId: val, subCategoryId: '' }))
+              }}
+              required
+            >
+              <option value="">Select Category</option>
+              {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Subcategory</label>
+            <select
+              className={INPUT_CLS}
+              value={data.subCategoryId || ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, subCategoryId: val }))
+              }}
+            >
+              <option value="">Optional</option>
+              {subcategories.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className={`grid grid-cols-1 ${(sections?.length > 0 || data.section) ? 'sm:grid-cols-2' : ''} gap-3`}>
+          {(sections?.length > 0 || data.section) && (
+            <div>
+              <label className={LABEL_CLS}>Store Section</label>
+              <select
+                className={INPUT_CLS}
+                value={data.section || ''}
+                onChange={e => {
+                  const val = e.target.value
+                  setData(prev => ({ ...prev, section: val }))
+                }}
+              >
+                <option value="">Default Section</option>
+                {(sections || []).map(sec => <option key={sec} value={sec}>{sec}</option>)}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className={LABEL_CLS}>Variant Display Style</label>
+            <select
+              className={INPUT_CLS}
+              value={data.variantDisplayType || 'selector'}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, variantDisplayType: val }))
+              }}
+            >
+              <option value="selector">Standard Variant Selector (Recommended)</option>
+              <option value="matrix">Bulk Matrix View</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Pricing & Stock */}
+      <div className="space-y-4">
+        <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
+          <span>💰</span> Pricing & Inventory
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className={LABEL_CLS}>Selling Price (₹) *</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="e.g. 1499"
+              value={data.price ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, price: val }))
+              }}
+              required
+            />
+            <p className="text-[10px] text-slate-400 mt-1">Amount you will receive per unit</p>
+          </div>
+          <div>
+            <label className={LABEL_CLS}>MRP (₹)</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="e.g. 2499"
+              value={data.mrp ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, mrp: val }))
+              }}
+            />
+            <p className="text-[10px] text-slate-400 mt-1">Printed Retail Price</p>
+          </div>
+          {!isEdit ? (
+            <div>
+              <label className={LABEL_CLS}>Initial Stock Units *</label>
+              <input
+                type="number"
+                className={INPUT_CLS}
+                placeholder="e.g. 50"
+                value={data.stock ?? ''}
+                onChange={e => {
+                  const val = e.target.value
+                  setData(prev => ({ ...prev, stock: val }))
+                }}
+                required
+              />
+            </div>
+          ) : (
+            <div>
+              <label className={LABEL_CLS}>Current Stock</label>
+              <div className="px-3.5 py-2.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700">
+                {data.stock ?? 0} units
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={LABEL_CLS}>GST %</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="e.g. 5 or 18"
+              value={data.gst ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, gst: val }))
+              }}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>HSN Code</label>
+            <input
+              className={INPUT_CLS}
+              placeholder="e.g. 5208"
+              value={data.hsnCode || ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, hsnCode: val }))
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Shipping & Dimensions */}
+      <div className="space-y-4">
+        <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
+          <span>📦</span> Dimensions & Shipping Weight
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label className={LABEL_CLS}>Weight (g)</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="500"
+              value={data.weight ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, weight: val }))
+              }}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Length (cm)</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="25"
+              value={data.length ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, length: val }))
+              }}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Width (cm)</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="15"
+              value={data.width ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, width: val }))
+              }}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Height (cm)</label>
+            <input
+              type="number"
+              className={INPUT_CLS}
+              placeholder="10"
+              value={data.height ?? ''}
+              onChange={e => {
+                const val = e.target.value
+                setData(prev => ({ ...prev, height: val }))
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Images */}
+      <div className="space-y-3">
+        <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
+          <span>📸</span> Product Images
+        </div>
+        <ImageGallery
+          urls={data.imageUrls || []}
+          onChange={urls => setData(prev => ({ ...prev, imageUrls: urls }))}
+        />
+      </div>
+
+      {/* Highlights */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <span className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+            <span>✨</span> Key Highlights
+          </span>
+          <button type="button" onClick={addHighlight} className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+            + Add Bullet
+          </button>
+        </div>
+        <div className="space-y-2">
+          {(data.highlights || []).map((h, i) => (
+            <div key={`hl_${i}`} className="flex gap-2">
+              <input
+                className={INPUT_CLS}
+                value={h}
+                onChange={(e) => updateHighlight(i, e.target.value)}
+                placeholder="e.g. 100% Organic Handwoven Cotton"
+              />
+              <button type="button" onClick={() => removeHighlight(i)} className="px-3 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-xs">
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Specifications */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <span className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+            <span>⚙️</span> Technical Specifications
+          </span>
+          <button type="button" onClick={addSpec} className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+            + Add Specification
+          </button>
+        </div>
+        <div className="space-y-2">
+          {specRows.map((spec) => (
+            <div key={spec._uid} className="flex gap-2">
+              <input
+                className={`${INPUT_CLS} w-1/3`}
+                value={spec.key}
+                onChange={(e) => updateSpecField(spec._uid, 'key', e.target.value)}
+                placeholder="e.g. Material"
+              />
+              <input
+                className={`${INPUT_CLS} flex-1`}
+                value={spec.value}
+                onChange={(e) => updateSpecField(spec._uid, 'value', e.target.value)}
+                placeholder="e.g. Cotton"
+              />
+              <button type="button" onClick={() => removeSpec(spec._uid)} className="px-3 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-xs">
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Description */}
+      <div className="space-y-2">
+        <label className={LABEL_CLS}>Detailed Description</label>
+        <textarea
+          className={`${INPUT_CLS} min-h-[110px] leading-relaxed`}
+          placeholder="Write a clear, compelling description of the item..."
+          value={data.description || ''}
+          onChange={e => {
+            const val = e.target.value
+            setData(prev => ({ ...prev, description: val }))
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
 export default function BusinessProductsPage() {
   const { notify } = useToast()
-  const navigate = useNavigate()
+  const addBackdropDownRef = useRef(false)
+  const editBackdropDownRef = useRef(false)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
@@ -126,11 +563,8 @@ export default function BusinessProductsPage() {
         hsnCode: form.hsnCode || '',
         images: form.imageUrls,
         description: form.description,
-        highlights: form.highlights || [],
-        specifications: Object.entries(form.specifications || {}).map(([key, value]) => ({
-          key: key.trim(),
-          value: String(value || '').trim()
-        })).filter(s => s.key),
+        highlights: (form.highlights || []).map(h => String(h || '').trim()).filter(Boolean),
+        specifications: serializeSpecRows(form.specifications),
         section: form.section || '',
         variantDisplayType: form.variantDisplayType,
         variants: []
@@ -151,18 +585,16 @@ export default function BusinessProductsPage() {
       categoryId: p.category?._id || p.category || '',
       subCategoryId: p.subCategory?._id || p.subCategory || '',
       imageUrls: (p.images || []).map(i => i.url || i),
-      weight: p.weight || '',
-      length: p.length || '',
-      width: p.width || '',
-      height: p.height || '',
+      weight: p.weight ?? '',
+      length: p.length ?? '',
+      width: p.width ?? '',
+      height: p.height ?? '',
+      gst: p.gst ?? '',
+      mrp: p.mrp ?? '',
       hsnCode: p.hsnCode || '',
       highlights: p.highlights || [],
-      specifications: Array.isArray(p.specifications)
-        ? p.specifications.reduce((acc, curr) => {
-            if (curr && curr.key) acc[curr.key] = curr.value || '';
-            return acc;
-          }, {})
-        : p.specifications || {}
+      specifications: toSpecRows(p.specifications),
+      variantDisplayType: p.variantDisplayType || 'selector'
     })
   }
 
@@ -184,11 +616,8 @@ export default function BusinessProductsPage() {
         hsnCode: editing.hsnCode || '',
         gst: Number(editing.gst || 0),
         images: editing.imageUrls,
-        highlights: editing.highlights || [],
-        specifications: Object.entries(editing.specifications || {}).map(([key, value]) => ({
-          key: key.trim(),
-          value: String(value || '').trim()
-        })).filter(s => s.key),
+        highlights: (editing.highlights || []).map(h => String(h || '').trim()).filter(Boolean),
+        specifications: serializeSpecRows(editing.specifications),
         section: editing.section || '',
         variantDisplayType: editing.variantDisplayType || 'selector'
       })
@@ -212,228 +641,6 @@ export default function BusinessProductsPage() {
       notify('Product deleted successfully', 'success')
     } catch (err) {
       notify(err.response?.data?.error || 'Delete failed', 'error')
-      throw err
-    }
-  }
-
-  const ImageGallery = ({ urls, onChange }) => (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2.5">
-        {urls.map((url, i) => (
-          <div key={i} className="group relative rounded-xl overflow-hidden border border-slate-200 shadow-xs">
-            <img src={url} alt="" className="h-20 w-20 object-cover bg-slate-50" />
-            <button
-              type="button"
-              onClick={() => onChange(urls.filter((_, idx) => idx !== i))}
-              className="absolute -top-1 -right-1 w-5 h-5 bg-rose-600 text-white rounded-full text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-xs"
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-      </div>
-      <ImageUpload multiple onUploaded={(url) => onChange([...urls, url])} />
-    </div>
-  )
-
-  const ProductFormFields = ({ data, setData, isEdit }) => {
-    const inputCls = "w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
-    const labelCls = "block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1.5"
-
-    const addHighlight = () => setData({ ...data, highlights: [...(data.highlights || []), ''] })
-    const removeHighlight = (index) => setData({ ...data, highlights: (data.highlights || []).filter((_, i) => i !== index) })
-    const updateHighlight = (index, value) => {
-      const newHighlights = [...(data.highlights || [])]
-      newHighlights[index] = value
-      setData({ ...data, highlights: newHighlights })
-    }
-    const addSpec = () => {
-      const newSpecs = { ...(data.specifications || {}) }
-      newSpecs[`Key_${Object.keys(newSpecs).length + 1}`] = ''
-      setData({ ...data, specifications: newSpecs })
-    }
-    const removeSpec = (key) => {
-      const newSpecs = { ...(data.specifications || {}) }
-      delete newSpecs[key]
-      setData({ ...data, specifications: newSpecs })
-    }
-    const updateSpec = (oldKey, newKey, value) => {
-      const newSpecs = { ...(data.specifications || {}) }
-      delete newSpecs[oldKey]
-      newSpecs[newKey] = value
-      setData({ ...data, specifications: newSpecs })
-    }
-
-    return (
-      <div className="space-y-6">
-        {/* Basic Info */}
-        <div className="space-y-4">
-          <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
-            <span>🏷️</span> Basic Information
-          </div>
-          <div>
-            <label className={labelCls}>Product Title / Name *</label>
-            <input className={inputCls} placeholder="e.g. Handmade Sambalpuri Cotton Saree" value={data.name || ''} onChange={e => setData({ ...data, name: e.target.value })} required />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className={labelCls}>Brand</label>
-              <select className={inputCls} value={data.brandId || ''} onChange={e => setData({ ...data, brandId: e.target.value })}>
-                <option value="">No Brand</option>
-                {brands.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelCls}>Category *</label>
-              <select className={inputCls} value={data.categoryId || ''} onChange={e => setData({ ...data, categoryId: e.target.value, subCategoryId: '' })} required>
-                <option value="">Select Category</option>
-                {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelCls}>Subcategory</label>
-              <select className={inputCls} value={data.subCategoryId || ''} onChange={e => setData({ ...data, subCategoryId: e.target.value })}>
-                <option value="">Optional</option>
-                {subcategories.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Pricing & Stock */}
-        <div className="space-y-4">
-          <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
-            <span>💰</span> Pricing & Inventory
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className={labelCls}>Selling Price (₹) *</label>
-              <input type="number" className={inputCls} placeholder="e.g. 1499" value={data.price || ''} onChange={e => setData({ ...data, price: e.target.value })} required />
-              <p className="text-[10px] text-slate-400 mt-1">Amount you will receive per unit</p>
-            </div>
-            <div>
-              <label className={labelCls}>MRP (₹)</label>
-              <input type="number" className={inputCls} placeholder="e.g. 2499" value={data.mrp || ''} onChange={e => setData({ ...data, mrp: e.target.value })} />
-              <p className="text-[10px] text-slate-400 mt-1">Printed Retail Price</p>
-            </div>
-            {!isEdit ? (
-              <div>
-                <label className={labelCls}>Initial Stock Units *</label>
-                <input type="number" className={inputCls} placeholder="e.g. 50" value={data.stock || ''} onChange={e => setData({ ...data, stock: e.target.value })} required />
-              </div>
-            ) : (
-              <div>
-                <label className={labelCls}>Current Stock</label>
-                <div className="px-3.5 py-2.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700">
-                  {data.stock ?? 0} units
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>GST %</label>
-              <input type="number" className={inputCls} placeholder="e.g. 5 or 18" value={data.gst || ''} onChange={e => setData({ ...data, gst: e.target.value })} />
-            </div>
-            <div>
-              <label className={labelCls}>HSN Code</label>
-              <input className={inputCls} placeholder="e.g. 5208" value={data.hsnCode || ''} onChange={e => setData({ ...data, hsnCode: e.target.value })} />
-            </div>
-          </div>
-        </div>
-
-        {/* Shipping & Dimensions */}
-        <div className="space-y-4">
-          <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
-            <span>📦</span> Dimensions & Shipping Weight
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label className={labelCls}>Weight (g)</label>
-              <input type="number" className={inputCls} placeholder="500" value={data.weight || ''} onChange={e => setData({ ...data, weight: e.target.value })} />
-            </div>
-            <div>
-              <label className={labelCls}>Length (cm)</label>
-              <input type="number" className={inputCls} placeholder="25" value={data.length || ''} onChange={e => setData({ ...data, length: e.target.value })} />
-            </div>
-            <div>
-              <label className={labelCls}>Width (cm)</label>
-              <input type="number" className={inputCls} placeholder="15" value={data.width || ''} onChange={e => setData({ ...data, width: e.target.value })} />
-            </div>
-            <div>
-              <label className={labelCls}>Height (cm)</label>
-              <input type="number" className={inputCls} placeholder="10" value={data.height || ''} onChange={e => setData({ ...data, height: e.target.value })} />
-            </div>
-          </div>
-        </div>
-
-        {/* Images */}
-        <div className="space-y-3">
-          <div className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 pb-2 border-b border-slate-100">
-            <span>📸</span> Product Images
-          </div>
-          <ImageGallery urls={data.imageUrls || []} onChange={urls => setData({ ...data, imageUrls: urls })} />
-        </div>
-
-        {/* Highlights */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <span className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
-              <span>✨</span> Key Highlights
-            </span>
-            <button type="button" onClick={addHighlight} className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-              + Add Bullet
-            </button>
-          </div>
-          <div className="space-y-2">
-            {(data.highlights || []).map((h, i) => (
-              <div key={i} className="flex gap-2">
-                <input className={inputCls} value={h} onChange={(e) => updateHighlight(i, e.target.value)} placeholder="e.g. 100% Organic Handwoven Cotton" />
-                <button type="button" onClick={() => removeHighlight(i)} className="px-3 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-xs">
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Specifications */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <span className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
-              <span>⚙️</span> Technical Specifications
-            </span>
-            <button type="button" onClick={addSpec} className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-              + Add Specification
-            </button>
-          </div>
-          <div className="space-y-2">
-            {Object.entries(data.specifications || {}).map(([key, value]) => (
-              <div key={key} className="flex gap-2">
-                <input className={`${inputCls} w-1/3`} value={key} onChange={(e) => updateSpec(key, e.target.value, value)} placeholder="e.g. Material" />
-                <input className={`${inputCls} flex-1`} value={value} onChange={(e) => updateSpec(key, key, e.target.value)} placeholder="e.g. Cotton" />
-                <button type="button" onClick={() => removeSpec(key)} className="px-3 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-xs">
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Description */}
-        <div className="space-y-2">
-          <label className={labelCls}>Detailed Description</label>
-          <textarea
-            className={`${inputCls} min-h-[110px] leading-relaxed`}
-            placeholder="Write a clear, compelling description of the item..."
-            value={data.description || ''}
-            onChange={e => setData({ ...data, description: e.target.value })}
-          />
-        </div>
-      </div>
-    )
   }
 
   if (loading) {
@@ -757,7 +964,11 @@ export default function BusinessProductsPage() {
       {showAdd && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-          onClick={() => setShowAdd(false)}
+          onMouseDown={(e) => { addBackdropDownRef.current = e.target === e.currentTarget }}
+          onClick={(e) => {
+            if (addBackdropDownRef.current && e.target === e.currentTarget) setShowAdd(false)
+            addBackdropDownRef.current = false
+          }}
         >
           <form
             onSubmit={create}
@@ -779,7 +990,14 @@ export default function BusinessProductsPage() {
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 space-y-6">
-              <ProductFormFields data={form} setData={setForm} />
+              <ProductFormFields
+                data={form}
+                setData={setForm}
+                brands={brands}
+                categories={categories}
+                subcategories={subcategories}
+                sections={sections}
+              />
             </div>
 
             <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3">
@@ -805,7 +1023,11 @@ export default function BusinessProductsPage() {
       {editing && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-          onClick={() => setEditing(null)}
+          onMouseDown={(e) => { editBackdropDownRef.current = e.target === e.currentTarget }}
+          onClick={(e) => {
+            if (editBackdropDownRef.current && e.target === e.currentTarget) setEditing(null)
+            editBackdropDownRef.current = false
+          }}
         >
           <form
             onSubmit={saveEdit}
@@ -817,13 +1039,21 @@ export default function BusinessProductsPage() {
                 <h3 className="font-black text-slate-900 text-base">Edit Product</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Update details for {editing.name}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-sm transition-colors"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`/business/variants?productId=${editing._id}`}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-black uppercase tracking-wider border border-indigo-200/70 transition-colors"
+                >
+                  ⚡ Open Variant Studio
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-sm transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <div className="p-6 overflow-y-auto flex-1 space-y-6">
@@ -833,7 +1063,15 @@ export default function BusinessProductsPage() {
                   <span className="text-[10px] text-indigo-700 font-bold">Manage via Inventory Page</span>
                 </div>
               )}
-              <ProductFormFields data={editing} setData={setEditing} isEdit />
+              <ProductFormFields
+                data={editing}
+                setData={setEditing}
+                isEdit
+                brands={brands}
+                categories={categories}
+                subcategories={subcategories}
+                sections={sections}
+              />
             </div>
 
             <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3">

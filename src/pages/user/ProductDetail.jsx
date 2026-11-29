@@ -12,6 +12,7 @@ import RecommendationModal from '../../components/RecommendationModal';
 import ProductCard from '../../components/ProductCard';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { useAuth } from '../../lib/AuthContext';
+import { isColorAttributeName, parseColorValue, formatColorDisplayName } from '../../shared/lib/colorUtils.js';
 
 function sortVariantValues(lowKey, values) {
   const arr = [...values];
@@ -1679,12 +1680,15 @@ export default function ProductDetail() {
                   {variantAttrs.map((attr, attrIdx) => {
                     const lowAttr = attr.toLowerCase().trim();
                     const opts = variantOpts(attr);
-                    const isColor = ['color', 'colour', 'finish', 'shade'].includes(lowAttr);
+                    const isColor = isColorAttributeName(lowAttr);
                     const selectedVal = selected[lowAttr];
+                    const selectedDisplay = selectedVal
+                      ? (isColor ? formatColorDisplayName(selectedVal) : String(selectedVal))
+                      : '';
                     return (
                       <div key={attrIdx}>
                         <div className="pd-var-lbl">
-                          {attr.toUpperCase()}{selectedVal && <span>: {String(selectedVal).toUpperCase()}</span>}
+                          {attr.toUpperCase()}{selectedDisplay && <span>: {selectedDisplay.toUpperCase()}</span>}
                         </div>
                         <div className="pd-chips">
                           {opts.map((optVal, optIdx) => {
@@ -1693,15 +1697,20 @@ export default function ProductDetail() {
                             const isOn = selected[lowAttr]?.toLowerCase() === String(optVal).toLowerCase();
                             
                             if (isColor) {
+                              const colorMeta = parseColorValue(optVal);
                               return (
                                 <button
                                   key={optIdx}
                                   className={`pd-color-swatch${isOn ? ' on' : ''}${!inStock ? ' oos' : ''}${!exists ? ' disabled' : ''}`}
                                   onClick={() => exists && setSelected(s => ({ ...s, [lowAttr]: String(optVal) }))}
                                   disabled={!exists}
-                                  title={`${String(optVal).toUpperCase()}${!inStock ? ' (Out of Stock)' : ''}`}
+                                  title={`${colorMeta.label.toUpperCase()}${!inStock ? ' (Out of Stock)' : ''}`}
+                                  aria-label={colorMeta.label}
                                 >
-                                  <span className="pd-color-swatch-inner" style={{ backgroundColor: optVal.toLowerCase() }} />
+                                  <span
+                                    className="pd-color-swatch-inner"
+                                    style={{ background: colorMeta.cssBackground }}
+                                  />
                                   {!inStock && <span className="pd-swatch-oos-line" />}
                                 </button>
                               );
