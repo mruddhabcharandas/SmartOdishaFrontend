@@ -39,6 +39,7 @@ export default function Cart() {
       navigate('/login', { state: { from: '/cart' } })
       return
     }
+    sessionStorage.removeItem('directBuyItems')
     navigate('/order', { state: { appliedCoupon } })
   }
 

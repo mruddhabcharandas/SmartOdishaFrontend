@@ -1332,11 +1332,46 @@ export default function ProductDetail() {
   const handleBuyNow = async () => {
     if (!isAuthenticated) { navigate('/login', { state: { from: location.pathname + location.search } }); return; }
     if (variantAttrs.length > 0 && !matchedVariant) { notify('Please select all options', 'error'); return; }
-    if (matchedVariant && matchedVariant.stock <= 0) { notify('This variant is out of stock', 'error'); return; }
+    const availStock = matchedVariant ? Number(matchedVariant.stock ?? 0) : Number(p?.stock ?? 0);
+    if (availStock <= 0) { notify('This product is out of stock', 'error'); return; }
+
     setBuyNowLoading(true);
     try {
-      const ok = await addToCart({ ...p, minOrderQty: 1 }, matchedVariant || undefined, undefined, true);
-      if (ok) { await refreshCart(); navigate('/order'); }
+      const unitBasePrice = matchedVariant
+        ? Number(matchedVariant.price ?? p.price ?? 0)
+        : Number(p.price ?? 0);
+      const unitMrp = matchedVariant
+        ? Number(matchedVariant.mrp ?? p.mrp ?? unitBasePrice)
+        : Number(p.mrp ?? unitBasePrice);
+
+      const directBuyItem = {
+        _id: p._id,
+        productId: p,
+        name: p.name,
+        variantSku: matchedVariant?.sku || undefined,
+        attributes: matchedVariant?.attributes || undefined,
+        price: unitBasePrice,
+        mrp: unitMrp,
+        image: matchedVariant?.images?.[0] || p.images?.[0] || null,
+        images: matchedVariant?.images?.length ? matchedVariant.images : (p.images || []),
+        quantity: 1,
+        stock: availStock,
+        minOrderQty: 1,
+        weight: Number(matchedVariant?.weight || p.weight || 500),
+        length: Number(matchedVariant?.length || p.length || 10),
+        width: Number(matchedVariant?.width || p.width || 10),
+        height: Number(matchedVariant?.height || p.height || 10),
+        store: p.store,
+        bulkTiers: p.bulkTiers || [],
+        bulkDiscountQuantity: p.bulkDiscountQuantity,
+        bulkDiscountPriceReduction: p.bulkDiscountPriceReduction
+      };
+
+      sessionStorage.setItem('directBuyItems', JSON.stringify([directBuyItem]));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      navigate('/order', { state: { directBuyItems: [directBuyItem], isDirectBuy: true } });
+    } catch {
+      notify('Unable to start direct checkout. Please try again.', 'error');
     } finally {
       setBuyNowLoading(false);
     }

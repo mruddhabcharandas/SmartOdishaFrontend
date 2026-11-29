@@ -53,7 +53,7 @@ const Avatar = ({ user, size = 'md' }) => {
   if (user?.avatar)
     return <img src={getImageUrl(user.avatar)} alt={user.name} className={`${sz} rounded-2xl object-cover ring-2 ring-white shadow-md`} />;
   return (
-    <div className={`${sz} rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-800 flex items-center justify-center font-black text-white ring-2 ring-white shadow-md`}>
+    <div className={`${sz} rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-black text-white ring-2 ring-white shadow-md`}>
       {user?.name?.charAt(0)?.toUpperCase() || 'U'}
     </div>
   );
@@ -67,9 +67,9 @@ const Field = ({ label, children }) => (
   </div>
 );
 
-const inputCls = 'w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition-all placeholder:text-slate-300';
+const inputCls = 'w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all placeholder:text-slate-300';
 const disabledCls = 'w-full px-4 py-3 rounded-xl border border-slate-100 bg-slate-50 text-slate-400 font-semibold text-sm cursor-not-allowed';
-const btnPrimary = 'w-full py-3.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-indigo-600 to-purple-800 hover:from-indigo-700 hover:to-purple-950 active:scale-[0.98] transition-all shadow-lg shadow-indigo-200 disabled:opacity-50 disabled:cursor-not-allowed';
+const btnPrimary = 'w-full py-3.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.98] transition-all shadow-lg shadow-blue-200 disabled:opacity-50 disabled:cursor-not-allowed';
 const btnOutline = 'flex-1 py-3.5 rounded-xl font-bold text-sm border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-[0.98] transition-all';
 
 /* ════════════════════════════════════════ MAIN COMPONENT ════════════════════════════════════════ */
@@ -100,12 +100,23 @@ export default function Profile() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [newTicketForm, setNewTicketForm] = useState({ subject: '', description: '', category: 'Other' });
   const [messageInput, setMessageInput] = useState('');
+  const [supportContact, setSupportContact] = useState({ phone: '917978257002', email: 'support@smartodisha.in' });
 
   useEffect(() => {
     if (!token) { navigate('/login', { state: { from: location.pathname } }); return; }
     loadProfile();
     loadAddresses();
     loadTickets();
+    api.get('/api/public/settings')
+      .then(({ data }) => {
+        if (data) {
+          setSupportContact({
+            phone: String(data.supportPhone || '917978257002').trim() || '917978257002',
+            email: String(data.supportEmail || 'support@smartodisha.in').trim() || 'support@smartodisha.in'
+          });
+        }
+      })
+      .catch(() => {});
   }, [token]);
 
   useEffect(() => {
@@ -285,16 +296,16 @@ export default function Profile() {
         .pf-nav-strip { -ms-overflow-style:none; scrollbar-width:none; }
       `}</style>
 
-      <div className="pf-root min-h-screen bg-slate-50 pb-24 lg:pb-8">
+      <div className="pf-root min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30 pb-24 lg:pb-8">
 
         {/* ── TOP HEADER ── */}
-        <div className="bg-gradient-to-r from-purple-800 via-purple-700 to-indigo-600 text-white">
+        <div className="bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 text-white">
           <div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-3">
             <button onClick={() => navigate('/')} className="p-2 rounded-xl hover:bg-white/10 transition-colors flex-shrink-0">
               <Ico n="back" cls="w-4 h-4" />
             </button>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">My Account</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-blue-300">My Account</p>
               <h1 className="pf-display font-black text-base leading-tight truncate">{user?.name || 'User'}</h1>
             </div>
             <Avatar user={user} size="sm" />
@@ -306,8 +317,8 @@ export default function Profile() {
               <button key={id} onClick={() => setActiveSection(id)}
                 className={`flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold rounded-t-xl transition-all
                   ${activeSection === id
-                    ? 'bg-slate-50 text-indigo-700'
-                    : 'text-slate-400 hover:text-slate-200'}`}>
+                    ? 'bg-slate-50 text-blue-700'
+                    : 'text-blue-200/80 hover:text-white'}`}>
                 <Ico n={icon} cls="w-4 h-4" />
                 {label}
               </button>
@@ -334,7 +345,7 @@ export default function Profile() {
                 <button key={id} onClick={() => setActiveSection(id)}
                   className={`w-full flex items-center gap-3 px-4 py-3.5 text-sm font-semibold text-left transition-all border-l-2
                     ${activeSection === id
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
                       : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800'}`}>
                   <Ico n={icon} cls="w-4 h-4 flex-shrink-0" />
                   {label}
@@ -361,12 +372,12 @@ export default function Profile() {
             {activeSection === 'overview' && (
               <div className="pf-panel space-y-4">
                 {/* Welcome card */}
-                <div className="bg-gradient-to-br from-indigo-600 to-purple-800 rounded-2xl p-5 text-white relative overflow-hidden">
-                  <div className="absolute right-0 top-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
-                  <div className="absolute right-8 bottom-0 w-20 h-20 bg-white/5 rounded-full translate-y-1/2" />
-                  <p className="text-indigo-200 text-xs font-bold uppercase tracking-widest mb-1">Welcome back</p>
+                <div className="bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 rounded-2xl p-5 text-white relative overflow-hidden shadow-lg shadow-blue-900/10">
+                  <div className="absolute right-0 top-0 w-32 h-32 bg-blue-500/20 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl" />
+                  <div className="absolute right-8 bottom-0 w-20 h-20 bg-indigo-500/20 rounded-full translate-y-1/2 blur-xl" />
+                  <p className="text-blue-300 text-xs font-bold uppercase tracking-widest mb-1">Welcome back</p>
                   <h2 className="pf-display font-black text-2xl leading-tight mb-3">{user?.name?.split(' ')[0]} 👋</h2>
-                  <p className="text-indigo-200 text-sm">{user?.email}</p>
+                  <p className="text-slate-300 text-sm">{user?.email}</p>
                 </div>
 
                 {/* Quick action grid */}
@@ -542,33 +553,47 @@ export default function Profile() {
                         <p className="text-slate-400 text-xs mt-0.5">{tickets.length} total ticket{tickets.length !== 1 ? 's' : ''}</p>
                       </div>
                       <button onClick={() => setShowNewTicketModal(true)}
-                        className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-indigo-200 active:scale-[0.97] transition-all">
+                        className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-200 active:scale-[0.97] transition-all">
                         <Ico n="plus" cls="w-4 h-4" /> Raise New Ticket
                       </button>
                     </div>
 
                     {/* Direct Contact Helpline Banner */}
-                    <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-indigo-50 border border-amber-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center flex-shrink-0 text-xl font-bold">
-                          💬
+                    {(() => {
+                      const rawPhoneDigits = String(supportContact.phone || '917978257002').replace(/\D/g, '') || '917978257002';
+                      const waNumber = rawPhoneDigits.length === 10 ? `91${rawPhoneDigits}` : rawPhoneDigits;
+                      const displayPhone = `+${waNumber}`;
+                      const mailAddr = supportContact.email || 'support@smartodisha.in';
+                      return (
+                        <div className="bg-gradient-to-r from-blue-50 via-indigo-50/80 to-slate-50 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center flex-shrink-0 text-xl font-bold">
+                              💬
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-slate-800">Need instant assistance with an order?</div>
+                              <div className="text-[11px] text-slate-500">
+                                Reach SmartOdisha customer care ({displayPhone}) directly for urgent help.
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                            <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer"
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm shadow-emerald-200">
+                              WhatsApp Desk
+                            </a>
+                            <a href={`tel:${displayPhone}`}
+                              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm shadow-blue-200">
+                              Call Helpline
+                            </a>
+                            <a href={`mailto:${mailAddr}`}
+                              className="px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-600 rounded-xl text-xs font-bold transition-all shadow-sm">
+                              Email Help
+                            </a>
+                          </div>
                         </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-800">Need instant assistance with an order?</div>
-                          <div className="text-[11px] text-slate-500">Reach the SmartOdisha customer care desk directly for urgent help.</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <a href="https://wa.me/917978257002" target="_blank" rel="noopener noreferrer"
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm shadow-emerald-200">
-                          WhatsApp Desk
-                        </a>
-                        <a href="mailto:support@smartodisha.in"
-                          className="px-3 py-1.5 bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 hover:text-indigo-600 rounded-xl text-xs font-bold transition-all shadow-sm">
-                          Email Help
-                        </a>
-                      </div>
-                    </div>
+                      );
+                    })()}
 
                     {ticketsLoading ? (
                       <div className="py-10 flex justify-center"><LoadingSpinner text="Loading tickets…" /></div>
@@ -662,7 +687,7 @@ export default function Profile() {
                             </div>
                             <div className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm
                               ${isUser
-                                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-tr-none shadow-indigo-100'
+                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-tr-none shadow-blue-100'
                                 : 'bg-white text-slate-800 border border-slate-200/80 rounded-tl-none'}`}>
                               <p className="whitespace-pre-wrap">{msg.message}</p>
                             </div>
@@ -763,10 +788,10 @@ export default function Profile() {
             {navItems.map(({ id, label, icon }) => (
               <button key={id} onClick={() => setActiveSection(id)}
                 className={`flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all
-                  ${activeSection === id ? 'text-violet-600' : 'text-slate-400 hover:text-slate-600'}`}>
+                  ${activeSection === id ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}>
                 <Ico n={icon} cls="w-5 h-5" />
                 <span className="text-[9px] font-black uppercase tracking-wider">{label}</span>
-                {activeSection === id && <div className="w-1 h-1 rounded-full bg-violet-500" />}
+                {activeSection === id && <div className="w-1 h-1 rounded-full bg-blue-600" />}
               </button>
             ))}
           </div>
@@ -793,7 +818,7 @@ export default function Profile() {
               <Field label="Pincode">
                 <div className="relative">
                   <input type="text" name="pincode" value={addressForm.pincode} onChange={handleAddressInputChange} className={inputCls} required />
-                  {pincodeLoading && <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-violet-600 border-t-transparent rounded-full animate-spin" />}
+                  {pincodeLoading && <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />}
                 </div>
               </Field>
               <div className="grid grid-cols-2 gap-3">
@@ -818,12 +843,12 @@ export default function Profile() {
               </Field>
               <label className="flex items-center gap-2.5 cursor-pointer">
                 <input type="checkbox" name="isDefault" checked={addressForm.isDefault} onChange={handleAddressInputChange}
-                  className="w-4 h-4 rounded accent-violet-600" />
+                  className="w-4 h-4 rounded accent-blue-600" />
                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Set as default</span>
               </label>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setShowAddressModal(false)} className={btnOutline}>Cancel</button>
-                <button type="submit" className="flex-1 py-3.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-lg shadow-violet-200 transition-all active:scale-[0.98]">
+                <button type="submit" className="flex-1 py-3.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-200 transition-all active:scale-[0.98]">
                   {editingAddress ? 'Update' : 'Save Address'}
                 </button>
               </div>
@@ -862,7 +887,7 @@ export default function Profile() {
               </Field>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setShowNewTicketModal(false)} className={btnOutline}>Cancel</button>
-                <button type="submit" className="flex-1 py-3.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-lg shadow-violet-200 transition-all active:scale-[0.98]">
+                <button type="submit" className="flex-1 py-3.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-200 transition-all active:scale-[0.98]">
                   Submit Ticket
                 </button>
               </div>

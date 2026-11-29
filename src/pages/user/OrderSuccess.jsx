@@ -654,6 +654,12 @@ export default function OrderSuccess() {
                   <span className="os-sum-val">₹{Math.round(Number(order.codCharge)).toLocaleString('en-IN')}</span>
                 </div>
               )}
+              {order.marketplaceFee > 0 && (
+                <div className="os-sum-row">
+                  <span>Marketplace Fee</span>
+                  <span className="os-sum-val">₹{Math.round(Number(order.marketplaceFee)).toLocaleString('en-IN')}</span>
+                </div>
+              )}
               
               <div className="os-sum-row border-t total">
                 <span>Net Total Payable</span>

@@ -27,6 +27,23 @@ export default function Enquiry() {
   const { user, refreshProfile } = useAuth()
   const minAmount = Number(import.meta.env.VITE_MIN_ORDER_AMOUNT || 5000)
 
+  // Direct Buy Now support (bypasses Cart so user's cart stays untouched and fast)
+  const [directBuyItems, setDirectBuyItems] = useState(() => {
+    if (Array.isArray(location.state?.directBuyItems) && location.state.directBuyItems.length > 0) {
+      return location.state.directBuyItems
+    }
+    try {
+      const savedDirect = sessionStorage.getItem('directBuyItems')
+      if (savedDirect) {
+        const parsed = JSON.parse(savedDirect)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch {}
+    return []
+  })
+  const isDirectBuy = directBuyItems.length > 0
+  const activeItems = isDirectBuy ? directBuyItems : cart
+
   // Safe number function
   const safeNum = (val) => {
     const n = Number(val)
@@ -54,8 +71,8 @@ export default function Enquiry() {
     return Math.round(p)
   }
   const lineTotal = (it) => unitPrice(it) * Math.max(1, safeNum(it.quantity || 1))
-  const mrpTotal = cart.reduce((s,it) => s + Math.round(safeNum(it.mrp||it.price||0)) * Math.max(1,safeNum(it.quantity||1)), 0)
-  const effTotal = cart.reduce((s,it) => {
+  const mrpTotal = activeItems.reduce((s,it) => s + Math.round(safeNum(it.mrp||it.price||0)) * Math.max(1,safeNum(it.quantity||1)), 0)
+  const effTotal = activeItems.reduce((s,it) => {
     const itemStock = it.variantSku 
       ? (it.productId?.variants?.find(v => v.sku === it.variantSku)?.stock ?? it.stock)
       : (it.productId?.stock ?? it.stock);
@@ -64,6 +81,38 @@ export default function Enquiry() {
   }, 0)
   const bulkDiscount = Math.max(0, mrpTotal - effTotal)
   const subTotal = effTotal
+
+  const handleQtyChange = (productId, variantSku, nextQty) => {
+    if (!isDirectBuy) {
+      updateQuantity(productId, variantSku, nextQty)
+      return
+    }
+    setDirectBuyItems((prev) => {
+      const updated = prev.map((it) => {
+        const pid = it.productId?._id || it.productId || it._id
+        if (String(pid) === String(productId) && (it.variantSku || '') === (variantSku || '')) {
+          const itemStock = it.variantSku
+            ? (it.productId?.variants?.find(v => v.sku === it.variantSku)?.stock ?? it.stock)
+            : (it.productId?.stock ?? it.stock)
+          const capped = itemStock > 0 ? Math.min(nextQty, itemStock) : nextQty
+          return { ...it, quantity: Math.max(1, capped) }
+        }
+        return it
+      })
+      sessionStorage.setItem('directBuyItems', JSON.stringify(updated))
+      return updated
+    })
+  }
+
+  const handleRemoveItem = (productId, variantSku) => {
+    if (!isDirectBuy) {
+      removeFromCart(productId, variantSku)
+      return
+    }
+    sessionStorage.removeItem('directBuyItems')
+    setDirectBuyItems([])
+    navigate(-1)
+  }
 
   // Coupon State
   const [couponCode, setCouponCode] = useState('')
@@ -175,13 +224,13 @@ export default function Enquiry() {
     setIsRecalculating(true)
     try {
       setShippingInfo(prev => ({ ...prev, loading: true }))
-      const totalWeight = cart.reduce((sum, item) => sum + Number(item.productId?.weight || item.weight || 500) * item.quantity, 0)
-      const firstItem = cart[0]
+      const totalWeight = activeItems.reduce((sum, item) => sum + Number(item.productId?.weight || item.weight || 500) * item.quantity, 0)
+      const firstItem = activeItems[0]
       const storeId = firstItem?.store?._id || firstItem?.store
       
       const shippingPaymentMethod = paymentMethod === 'CASHFREE' ? 'prepaid' : paymentMethod.toLowerCase()
       
-      const products = cart.map(item => ({
+      const products = activeItems.map(item => ({
         length: Number(item.productId?.length || item.length || 10),
         width: Number(item.productId?.width || item.width || 10),
         height: Number(item.productId?.height || item.height || 10),
@@ -492,7 +541,11 @@ export default function Enquiry() {
             })
             localStorage.removeItem('prepareData')
             setPrepareData(null)
-            clearCart()
+            if (isDirectBuy || preparePayload?.isDirectBuy) {
+              sessionStorage.removeItem('directBuyItems')
+            } else {
+              clearCart()
+            }
             navigate(`/order-success/${verifyResp.data.orderId}`, {
               state: {
                 orderId: verifyResp.data.orderId,
@@ -537,13 +590,13 @@ export default function Enquiry() {
 
     setLoading(true)
     try {
-      const cleanItems = cart.filter(it => {
+      const cleanItems = activeItems.filter(it => {
         const itemStock = it.variantSku 
           ? (it.productId?.variants?.find(v => v.sku === it.variantSku)?.stock ?? it.stock)
           : (it.productId?.stock ?? it.stock);
         return itemStock > 0;
       }).map(it => ({ 
-        productId: it.productId || it._id, 
+        productId: it.productId?._id || it.productId || it._id, 
         variantSku: it.variantSku, 
         quantity: Math.max(1, Number(it.quantity || 1)) 
       }))
@@ -568,11 +621,14 @@ export default function Enquiry() {
         deliveryAddress: selectedAddress,
         couponCode: appliedCoupon?.code || '',
         paymentMethod: selectedPaymentMethod,
+        isDirectBuy,
         totalAmount: data.totalAmount,
         codDueAmount: data.codDueAmount,
+        codAdvancePercent: data.codAdvancePercent ?? codAdvancePercent,
         productTotal: data.productTotal,
         shippingCost: data.shippingCost,
-        codCharge: data.codCharge
+        codCharge: data.codCharge,
+        marketplaceFee: data.marketplaceFee ?? safeNum(codConfig.marketplaceFee)
       }
       setPrepareData(newPrepareData)
       localStorage.setItem('prepareData', JSON.stringify(newPrepareData))
@@ -630,7 +686,11 @@ export default function Enquiry() {
           })
           localStorage.removeItem('prepareData')
           setPrepareData(null)
-          clearCart()
+          if (isDirectBuy || dataToUse?.isDirectBuy) {
+            sessionStorage.removeItem('directBuyItems')
+          } else {
+            clearCart()
+          }
           
           navigate(`/order-success/${response.data.orderId}`, { 
             state: { 
@@ -657,7 +717,11 @@ export default function Enquiry() {
           if (syncRes?.paid) {
             localStorage.removeItem('prepareData');
             setPrepareData(null);
-            clearCart();
+            if (isDirectBuy || dataToUse?.isDirectBuy) {
+              sessionStorage.removeItem('directBuyItems');
+            } else {
+              clearCart();
+            }
             notify('Payment verified! Your order has been placed.', 'success');
             navigate(`/order-success/${syncRes.orderId}`, {
               state: {
@@ -674,12 +738,12 @@ export default function Enquiry() {
       }
     }
     handleCashfreeCallback()
-  }, [location.search, prepareData, clearCart, navigate, notify])
+  }, [location.search, prepareData, clearCart, isDirectBuy, navigate, notify])
 
   // Load initial data
   useEffect(() => {
-    if (!localStorage.getItem('token')) { navigate('/login', { state: { from: '/checkout' } }); return }
-    refreshCart()
+    if (!localStorage.getItem('token')) { navigate('/login', { state: { from: isDirectBuy ? location.pathname : '/checkout' } }); return }
+    if (!isDirectBuy) refreshCart()
     loadAddresses()
     // Fetch available coupons
     const fetchCoupons = async () => {
@@ -722,7 +786,7 @@ export default function Enquiry() {
   }, [selectedAddress, subTotal, couponDiscount, selectedPaymentMethod])
 
   // Empty Cart
-  if (cart.length === 0) return (
+  if (activeItems.length === 0) return (
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap');
@@ -1086,27 +1150,36 @@ export default function Enquiry() {
           {/* Header */}
           <div className="ct-hd">
             <div>
-              <div className="ct-eyebrow"><span className="ct-edot"/> My Account</div>
+              <div className="ct-eyebrow"><span className="ct-edot"/> {isDirectBuy ? 'Direct Buy Now' : 'My Account'}</div>
               <h1 className="ct-h1">Checkout</h1>
-              <p className="ct-sub">Complete your order</p>
+              <p className="ct-sub">{isDirectBuy ? 'Fast direct checkout (your cart stays untouched)' : 'Complete your order'}</p>
             </div>
-            <Link to="/cart" className="ct-count-pill" style={{textDecoration:'none'}}>
-              <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
-              </svg>
-              Back to Cart
-            </Link>
+            {isDirectBuy ? (
+              <button type="button" onClick={() => navigate(-1)} className="ct-count-pill" style={{cursor:'pointer'}}>
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"/>
+                </svg>
+                Back to Product
+              </button>
+            ) : (
+              <Link to="/cart" className="ct-count-pill" style={{textDecoration:'none'}}>
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                </svg>
+                Back to Cart
+              </Link>
+            )}
           </div>
 
           {/* Main Grid */}
           <div className="ct-grid">
             {/* Left Column */}
             <div>
-              {/* Cart Items (Editable) */}
+              {/* Checkout Items (Editable) */}
               <div className="ct-section">
-                <div className="ct-cart-items-title">Your Items</div>
+                <div className="ct-cart-items-title">{isDirectBuy ? 'Direct Buy Item' : 'Your Items'}</div>
                 <div style={{display:'flex',flexDirection:'column',gap:'12px'}}>
-                  {cart.map((item, idx) => {
+                  {activeItems.map((item, idx) => {
                     const tiers = getBulkTiers(item)
                     const next = getNextTier(item.quantity, tiers)
                     const maxQ = tiers.length ? Math.max(item.quantity, tiers[tiers.length-1].quantity) : item.quantity
@@ -1117,7 +1190,7 @@ export default function Enquiry() {
                     const stockSt = getStockStatus(itemStock)
                     const isOutOfStock = itemStock <= 0
                     const imgSrc = item.image || item.images?.[0]?.url
-                    const itemId = item.productId || item._id
+                    const itemId = item.productId?._id || item.productId || item._id
                     const itemSku = item.variantSku || ''
 
                     const getAttrs = (it) => {
@@ -1170,7 +1243,7 @@ export default function Enquiry() {
                                   return (
                                     <>
                                       <div className="ct-tier-text" style={{color:'#4f46e5'}}>Add {delta} more to save ₹{safeNum(estSave).toLocaleString()} (₹{safeNum(effUnit).toLocaleString()}/unit)</div>
-                                      <button className="ct-tier-add-btn" style={{background:'#4f46e5'}} onClick={() => updateQuantity(itemId, itemSku, safeNum(next.quantity))}>Add {delta} units</button>
+                                      <button className="ct-tier-add-btn" style={{background:'#4f46e5'}} onClick={() => handleQtyChange(itemId, itemSku, safeNum(next.quantity))}>Add {delta} units</button>
                                     </>
                                   )
                                 })() : <div className="ct-tier-max" style={{color:'#059669'}}>✓ Max bulk savings applied</div>}
@@ -1180,11 +1253,11 @@ export default function Enquiry() {
                           
                           <div className="ct-qty-row" style={{pointerEvents:isOutOfStock?'none':'auto'}}>
                             <div className="ct-qty-ctrl" style={{opacity:isOutOfStock?0.4:1}}>
-                              <button className="ct-qty-btn" disabled={isOutOfStock || item.quantity <= Math.max(1, Number(item.minOrderQty||0))} onClick={() => updateQuantity(itemId, itemSku, Math.max(Number(item.minOrderQty||1), item.quantity-1))}>−</button>
-                              <input className="ct-qty-val" type="number" value={item.quantity} disabled={isOutOfStock} onChange={(e) => { const v = parseInt(e.target.value) || 0; updateQuantity(itemId, itemSku, Math.max(0, v)); }} onBlur={(e) => { const min = Math.max(1, Number(item.minOrderQty||0)); const v = parseInt(e.target.value) || min; updateQuantity(itemId, itemSku, Math.max(min, v)); }} />
-                              <button className="ct-qty-btn" disabled={isOutOfStock || item.quantity >= itemStock} onClick={() => updateQuantity(itemId, itemSku, item.quantity+1)}>+</button>
+                              <button className="ct-qty-btn" disabled={isOutOfStock || item.quantity <= Math.max(1, Number(item.minOrderQty||0))} onClick={() => handleQtyChange(itemId, itemSku, Math.max(Number(item.minOrderQty||1), item.quantity-1))}>−</button>
+                              <input className="ct-qty-val" type="number" value={item.quantity} disabled={isOutOfStock} onChange={(e) => { const v = parseInt(e.target.value) || 0; handleQtyChange(itemId, itemSku, Math.max(0, v)); }} onBlur={(e) => { const min = Math.max(1, Number(item.minOrderQty||0)); const v = parseInt(e.target.value) || min; handleQtyChange(itemId, itemSku, Math.max(min, v)); }} />
+                              <button className="ct-qty-btn" disabled={isOutOfStock || item.quantity >= itemStock} onClick={() => handleQtyChange(itemId, itemSku, item.quantity+1)}>+</button>
                             </div>
-                            <button className="ct-action-btn remove" onClick={() => removeFromCart(itemId, itemSku)}>Remove</button>
+                            <button className="ct-action-btn remove" onClick={() => handleRemoveItem(itemId, itemSku)}>Remove</button>
                           </div>
                         </div>
                         
@@ -1400,7 +1473,7 @@ export default function Enquiry() {
                 
 
 
-                <button className={`ct-checkout-btn ${subTotal >= minAmount && selectedAddress && svc.available !== false && !isRecalculating && !cart.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; }) ? 'ready' : 'disabled'}`} disabled={subTotal < minAmount || !selectedAddress || svc.available === false || isRecalculating || loading || cart.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; })} onClick={submit}>
+                <button className={`ct-checkout-btn ${subTotal >= minAmount && selectedAddress && svc.available !== false && !isRecalculating && !activeItems.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; }) ? 'ready' : 'disabled'}`} disabled={subTotal < minAmount || !selectedAddress || svc.available === false || isRecalculating || loading || activeItems.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; })} onClick={submit}>
                   {loading ? (
                     <>
                       <div style={{width:'18px',height:'18px',border:'2px solid rgba(255,255,255,0.3)',borderTop:'2px solid white',borderRadius:'50%',animation:'ctPulse 1s linear infinite'}} />
@@ -1565,7 +1638,7 @@ export default function Enquiry() {
                   </div>
                 )}
                 
-                <button className={`ct-checkout-btn ${subTotal >= minAmount && selectedAddress && svc.available !== false && !isRecalculating && !cart.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; }) ? 'ready' : 'disabled'}`} disabled={subTotal < minAmount || !selectedAddress || svc.available === false || isRecalculating || loading || cart.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; })} onClick={submit}>
+                <button className={`ct-checkout-btn ${subTotal >= minAmount && selectedAddress && svc.available !== false && !isRecalculating && !activeItems.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; }) ? 'ready' : 'disabled'}`} disabled={subTotal < minAmount || !selectedAddress || svc.available === false || isRecalculating || loading || activeItems.every(item => { const itemStock = item.variantSku ? (item.productId?.variants?.find(v => v.sku === item.variantSku)?.stock ?? item.stock) : (item.productId?.stock ?? item.stock); return itemStock <=0; })} onClick={submit}>
                   {loading ? (
                     <>
                       <div style={{width:'18px',height:'18px',border:'2px solid rgba(255,255,255,0.3)',borderTop:'2px solid white',borderRadius:'50%',animation:'ctPulse 1s linear infinite'}} />

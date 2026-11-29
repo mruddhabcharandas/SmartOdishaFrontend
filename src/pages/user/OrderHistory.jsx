@@ -1269,6 +1269,12 @@ export default function OrderHistory() {
                                   <span style={{fontWeight: 600, color: '#212121'}}>₹{Math.round(safeNumber(order.codCharge)).toLocaleString()}</span>
                                 </div>
                               )}
+                              {order.marketplaceFee > 0 && (
+                                <div style={{display: 'flex', justifyContent: 'space-between'}}>
+                                  <span style={{color: '#878787'}}>Marketplace Fee:</span>
+                                  <span style={{fontWeight: 600, color: '#212121'}}>₹{Math.round(safeNumber(order.marketplaceFee)).toLocaleString()}</span>
+                                </div>
+                              )}
                               <div style={{height: 1, background: '#e0e0e0', margin: '4px 0'}} />
                               <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700}}>
                                 <span>Total Payable Value:</span>

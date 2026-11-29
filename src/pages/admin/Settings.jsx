@@ -13,6 +13,8 @@ export default function Settings() {
 
   const [freeDeliveryAbove, setFreeDeliveryAbove] = useState('')
   const [supportWebhookUrl, setSupportWebhookUrl] = useState('')
+  const [supportPhone, setSupportPhone] = useState('')
+  const [supportEmail, setSupportEmail] = useState('')
   const [saveSettingsLoading, setSaveSettingsLoading] = useState(false)
   const [saveWebhookLoading, setSaveWebhookLoading] = useState(false)
 
@@ -50,6 +52,8 @@ export default function Settings() {
         setData(data)
         setFreeDeliveryAbove(data.freeDeliveryAbove ?? '')
         setSupportWebhookUrl(data.supportWebhookUrl ?? '')
+        setSupportPhone(data.supportPhone ?? '917978257002')
+        setSupportEmail(data.supportEmail ?? 'support@smartodisha.in')
 
         setCashfreeEnabled(data.cashfreeEnabled !== false)
         setRazorpayEnabled(data.razorpayEnabled !== false)
@@ -228,12 +232,14 @@ export default function Settings() {
     setSaveWebhookLoading(true)
     try {
       await api.put('/api/admin/settings', {
-        supportWebhookUrl
+        supportWebhookUrl,
+        supportPhone: supportPhone.trim(),
+        supportEmail: supportEmail.trim()
       })
-      notify('Support Webhook URL saved successfully', 'success')
-      setData(prev => prev ? { ...prev, supportWebhookUrl } : null)
+      notify('Customer Support settings saved successfully', 'success')
+      setData(prev => prev ? { ...prev, supportWebhookUrl, supportPhone, supportEmail } : null)
     } catch (err) {
-      notify(err.response?.data?.error || 'Failed to update support webhook', 'error')
+      notify(err.response?.data?.error || 'Failed to update support settings', 'error')
     } finally {
       setSaveWebhookLoading(false)
     }
@@ -636,16 +642,42 @@ export default function Settings() {
           <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wide">
-                Customer Support Webhook <span className="text-gray-400 font-normal lowercase">(optional)</span>
+                Customer Support Contact & Webhook
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                Optional Integration
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Live Helpline
               </span>
             </div>
             <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    Instant Assistance WhatsApp / Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={supportPhone}
+                    onChange={(e) => setSupportPhone(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. 917978257002"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-600 block mb-1">
+                    Support Help Email
+                  </label>
+                  <input
+                    type="email"
+                    value={supportEmail}
+                    onChange={(e) => setSupportEmail(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="support@smartodisha.in"
+                  />
+                </div>
+              </div>
               <div>
                 <label className="text-xs font-medium text-gray-600 block mb-1">
-                  External Webhook URL (Slack, Discord, Bot, or CRM)
+                  External Webhook URL (Slack, Discord, Bot, or CRM — optional)
                 </label>
                 <input
                   type="url"
@@ -656,7 +688,7 @@ export default function Settings() {
                 />
               </div>
               <p className="text-[11px] text-gray-500 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                ℹ️ <strong>Note:</strong> Enter an endpoint URL if you want real-time ticket alerts delivered to external services such as Slack, Discord, or your CRM. <strong>You can safely leave this field blank</strong> if you do not use an external service — the built-in live support chat works completely independently.
+                ℹ️ <strong>Note:</strong> The WhatsApp phone number & email appear on the User Support "Instant Assistance" helpline banner. Include country code (e.g. <code className="font-mono">91XXXXXXXXXX</code>). Leave Webhook blank if you do not use an external service.
               </p>
               <button
                 type="button"
@@ -664,7 +696,7 @@ export default function Settings() {
                 disabled={saveWebhookLoading}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition"
               >
-                {saveWebhookLoading ? 'Saving...' : 'Save Webhook URL'}
+                {saveWebhookLoading ? 'Saving...' : 'Save Support Settings'}
               </button>
             </div>
           </div>
