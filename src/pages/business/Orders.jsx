@@ -161,12 +161,12 @@ export default function BusinessOrders() {
     e.preventDefault()
     setActionLoading(`${cancellingId}-cancel`)
     try {
-      await api.post(`/api/stores/orders/${cancellingId}/cancel`, { reason: cancelReason })
-      notify('Order cancelled and stock restored successfully!', 'success')
+      const { data } = await api.post(`/api/stores/orders/${cancellingId}/cancel`, { reason: cancelReason })
+      notify(data?.message || 'Cancellation request sent to Admin for approval.', 'success')
       loadOrders()
       setShowCancelModal(false)
     } catch (err) {
-      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to cancel order', 'error')
+      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to submit cancel request', 'error')
     } finally {
       setActionLoading(null)
     }
@@ -515,7 +515,13 @@ export default function BusinessOrders() {
                                       </button>
                                     )}
 
-                                    {['CONFIRMED', 'PROCESSING'].includes(o.status) && (
+                                    {o.cancelRequest?.status === 'PENDING' && (
+                                      <div className="w-full bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-xs text-amber-900 font-semibold">
+                                        ⏳ Cancellation request pending Admin approval (Reason: "{o.cancelRequest?.reason || 'Requested'}"). Do not dispatch this shipment.
+                                      </div>
+                                    )}
+
+                                    {['CONFIRMED', 'PROCESSING'].includes(o.status) && o.cancelRequest?.status !== 'PENDING' && (
                                       <button
                                         disabled={actionLoading === `${o._id}-pack`}
                                         onClick={() => handleMarkPacked(o._id)}
@@ -525,7 +531,7 @@ export default function BusinessOrders() {
                                       </button>
                                     )}
 
-                                    {['CONFIRMED', 'PACKED', 'PROCESSING'].includes(o.status) && !o.shipping?.waybill && (
+                                    {['CONFIRMED', 'PACKED', 'PROCESSING'].includes(o.status) && !o.shipping?.waybill && o.cancelRequest?.status !== 'PENDING' && (
                                       <button
                                         disabled={actionLoading === `${o._id}-shipment`}
                                         onClick={() => handleCreateShipment(o._id)}
@@ -578,13 +584,13 @@ export default function BusinessOrders() {
                                       </div>
                                     )}
 
-                                    {!['DELIVERED', 'FULFILLED', 'CANCELLED', 'SHIPPED', 'RETURNED'].includes(o.status) && (
+                                    {o.cancelRequest?.status !== 'PENDING' && !['DELIVERED', 'FULFILLED', 'CANCELLED', 'SHIPPED', 'RETURNED'].includes(o.status) && (
                                       <button
                                         disabled={actionLoading === `${o._id}-cancel`}
                                         onClick={() => handleOpenCancel(o._id)}
                                         className="px-4 py-2 bg-white border border-rose-300 text-rose-600 hover:bg-rose-50 text-xs font-bold uppercase tracking-wider rounded-xl transition-all"
                                       >
-                                        Cancel Order
+                                        Request Cancel
                                       </button>
                                     )}
                                   </div>
@@ -792,6 +798,12 @@ export default function BusinessOrders() {
                       )}
 
                       <div className="flex flex-wrap gap-2">
+                        {o.cancelRequest?.status === 'PENDING' && (
+                          <div className="w-full bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-[11px] text-amber-900 font-semibold">
+                            ⏳ Cancellation request pending Admin approval. Do not ship.
+                          </div>
+                        )}
+
                         {o.status === 'NEW' && (
                           <button
                             disabled={actionLoading === `${o._id}-CONFIRMED`}
@@ -802,7 +814,7 @@ export default function BusinessOrders() {
                           </button>
                         )}
 
-                        {['CONFIRMED', 'PROCESSING'].includes(o.status) && (
+                        {['CONFIRMED', 'PROCESSING'].includes(o.status) && o.cancelRequest?.status !== 'PENDING' && (
                           <button
                             disabled={actionLoading === `${o._id}-pack`}
                             onClick={() => handleMarkPacked(o._id)}
@@ -812,7 +824,7 @@ export default function BusinessOrders() {
                           </button>
                         )}
 
-                        {['CONFIRMED', 'PACKED', 'PROCESSING'].includes(o.status) && !o.shipping?.waybill && (
+                        {['CONFIRMED', 'PACKED', 'PROCESSING'].includes(o.status) && !o.shipping?.waybill && o.cancelRequest?.status !== 'PENDING' && (
                           <button
                             disabled={actionLoading === `${o._id}-shipment`}
                             onClick={() => handleCreateShipment(o._id)}
@@ -822,13 +834,13 @@ export default function BusinessOrders() {
                           </button>
                         )}
 
-                        {!['DELIVERED', 'FULFILLED', 'CANCELLED', 'SHIPPED', 'RETURNED'].includes(o.status) && (
+                        {o.cancelRequest?.status !== 'PENDING' && !['DELIVERED', 'FULFILLED', 'CANCELLED', 'SHIPPED', 'RETURNED'].includes(o.status) && (
                           <button
                             disabled={actionLoading === `${o._id}-cancel`}
                             onClick={() => handleOpenCancel(o._id)}
                             className="px-3 py-2 bg-white border border-rose-300 text-rose-600 hover:bg-rose-50 text-xs font-bold uppercase tracking-wider rounded-xl transition-all"
                           >
-                            Cancel Order
+                            Request Cancel
                           </button>
                         )}
                       </div>
@@ -846,7 +858,7 @@ export default function BusinessOrders() {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-black text-rose-600 text-base">Cancel Order</h3>
+              <h3 className="font-black text-rose-600 text-base">Request Order Cancellation</h3>
               <button 
                 onClick={() => setShowCancelModal(false)}
                 className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold hover:bg-slate-200"
@@ -856,9 +868,9 @@ export default function BusinessOrders() {
             </div>
             <form onSubmit={handleConfirmCancel} className="space-y-4">
               <p className="text-xs text-slate-500 leading-relaxed">
-                Are you sure you want to cancel order #{orders.find(o=>o._id===cancellingId)?.orderNumber || cancellingId.slice(-6).toUpperCase()}?
+                Submit a cancellation request for order #{orders.find(o=>o._id===cancellingId)?.orderNumber || cancellingId.slice(-6).toUpperCase()}?
                 <br />
-                This will automatically restore items to inventory stock and initiate a customer refund.
+                It will be reviewed by Admin. Once approved, stock will be restored and customer refund (95%) will be initiated.
               </p>
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
@@ -886,7 +898,7 @@ export default function BusinessOrders() {
                   className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-sm"
                   disabled={actionLoading === `${cancellingId}-cancel`}
                 >
-                  Confirm Cancellation
+                  Submit Cancel Request
                 </button>
               </div>
             </form>

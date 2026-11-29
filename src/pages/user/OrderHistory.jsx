@@ -70,7 +70,32 @@ function getStatusColor(status) {
   const s = status === 'PENDING_CASH_APPROVAL' ? 'NEW' : status
   if (s === 'FULFILLED' || s === 'DELIVERED') return { bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.2)', color: '#059669' }
   if (s === 'CANCELLED') return { bg: 'rgba(220,38,38,0.08)', border: 'rgba(220,38,38,0.2)', color: '#dc2626' }
+  if (s === 'PENDING_PAYMENT' || s === 'PENDING') return { bg: 'rgba(217,119,6,0.1)', border: 'rgba(217,119,6,0.28)', color: '#b45309' }
   return { bg: 'rgba(40,116,240,0.08)', border: 'rgba(40,116,240,0.2)', color: '#2874f0' }
+}
+
+function getNextReconciliationCountdown() {
+  const now = new Date()
+  const istOffsetMs = 5.5 * 60 * 60 * 1000
+  const istNow = new Date(now.getTime() + istOffsetMs)
+  const y = istNow.getUTCFullYear()
+  const m = istNow.getUTCMonth()
+  const d = istNow.getUTCDate()
+  const h = istNow.getUTCHours()
+
+  const nextIstMs =
+    h < 12
+      ? Date.UTC(y, m, d, 12, 0, 0, 0)
+      : Date.UTC(y, m, d + 1, 0, 0, 0, 0)
+
+  const msRemaining = Math.max(0, (nextIstMs - istOffsetMs) - now.getTime())
+  const totalMinutes = Math.max(1, Math.ceil(msRemaining / 60000))
+  const hoursCeil = Math.max(1, Math.ceil(msRemaining / (60 * 60 * 1000)))
+  const hrs = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  const nextLabel = h < 12 ? '12:00 PM IST' : '12:00 AM IST'
+  const exactText = hrs > 0 ? `${hrs} hr${hrs > 1 ? 's' : ''} ${mins} min` : `${mins} min`
+  return { hoursCeil, exactText, nextLabel }
 }
 
 function getETA(createdAt) {
@@ -412,6 +437,30 @@ export default function OrderHistory() {
     }
   }
 
+  const [syncingPaymentId, setSyncingPaymentId] = useState(null)
+
+  const handleSyncPendingPayment = async (order) => {
+    setSyncingPaymentId(order._id)
+    try {
+      const { data: res } = await api.post('/api/orders/sync-pending', {
+        cashfreeOrderId: order.cashfreeOrderId,
+        razorpayOrderId: order.razorpayOrderId,
+        gateway: order.paymentGateway
+      })
+      if (res?.paid) {
+        notify('Payment verified and order confirmed successfully!', 'success')
+      } else {
+        notify('Payment is still awaiting gateway confirmation. Auto-reconciliation will re-check at the next 12 AM/PM IST cycle.', 'info')
+      }
+      const { data } = await api.get('/api/orders/my')
+      setOrders(data)
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Unable to verify payment right now', 'error')
+    } finally {
+      setSyncingPaymentId(null)
+    }
+  }
+
   const handleOpenCancel = (id) => {
     setCancellingId(id)
     setCancelReason('')
@@ -422,13 +471,16 @@ export default function OrderHistory() {
     e.preventDefault()
     setLoading(true)
     try {
-      await api.post(`/api/orders/${cancellingId}/cancel-customer`, { reason: cancelReason })
-      notify('Order cancelled successfully! Your refund amount will be credited to your bank account in 2-3 days.', 'success')
+      const { data: res } = await api.post(`/api/orders/${cancellingId}/cancel-customer`, { reason: cancelReason })
+      notify(
+        res?.message || 'Cancellation request submitted for Admin approval. Refund (95%) will be generated once approved.',
+        'success'
+      )
       const { data } = await api.get('/api/orders/my')
       setOrders(data)
       setShowCancelModal(false)
     } catch (err) {
-      notify(err?.response?.data?.message || err?.response?.data?.error || 'Failed to cancel order', 'error')
+      notify(err?.response?.data?.message || err?.response?.data?.error || 'Failed to submit cancellation request', 'error')
     } finally {
       setLoading(false)
     }
@@ -968,11 +1020,30 @@ export default function OrderHistory() {
               {orders.map((order, idx) => {
                 const isExpanded  = expandedId === order._id
                 const statusIdx   = getStatusIndex(order)
-                const displayStatus = order.status === 'PENDING_CASH_APPROVAL' ? 'NEW' : order.status
-                const sc          = getStatusColor(order.status)
+                const isPaymentPending =
+                  order.status === 'PENDING_PAYMENT' ||
+                  order.status === 'PENDING' ||
+                  (order.paymentStatus === 'PENDING' &&
+                    ['CASHFREE', 'RAZORPAY', 'COD'].includes(order.paymentMethod) &&
+                    Boolean(order.cashfreeOrderId || order.razorpayOrderId))
+                const cancelReqStatus = order.cancelRequest?.status || 'NONE'
+                const hasPendingCancel = cancelReqStatus === 'PENDING'
+                const displayStatus = isPaymentPending
+                  ? 'PAYMENT PENDING'
+                  : order.status === 'PENDING_CASH_APPROVAL'
+                  ? 'NEW'
+                  : order.status
+                const sc          = getStatusColor(isPaymentPending ? 'PENDING_PAYMENT' : order.status)
                 const eta         = getETA(order.createdAt)
-                
-                const canCancel = !["CANCELLED", "RETURNED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "FULFILLED"].includes(order.status) && !order.shipping?.waybill && !order.delhiveryOrderId && !order.shiprocketOrderId;
+                const reconCountdown = isPaymentPending ? getNextReconciliationCountdown() : null
+
+                const canCancel =
+                  !isPaymentPending &&
+                  !hasPendingCancel &&
+                  !['CANCELLED', 'RETURNED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FULFILLED'].includes(order.status) &&
+                  !order.shipping?.waybill &&
+                  !order.delhiveryOrderId &&
+                  !order.shiprocketOrderId;
 
                 return (
                   <div
@@ -1003,9 +1074,16 @@ export default function OrderHistory() {
 
                         <div className="oh-meta-item">
                           <div className="oh-meta-label">Status</div>
-                          <div className="oh-status" style={{ background: sc.bg, border: `1px solid ${sc.border}`, color: sc.color }}>
-                            <span className="oh-sdot" style={{ background: sc.color }} />
-                            {displayStatus}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <div className="oh-status" style={{ background: sc.bg, border: `1px solid ${sc.border}`, color: sc.color }}>
+                              <span className="oh-sdot" style={{ background: sc.color }} />
+                              {displayStatus}
+                            </div>
+                            {hasPendingCancel && order.status !== 'CANCELLED' && (
+                              <div className="oh-status" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 10 }}>
+                                ⏳ CANCEL APPROVAL PENDING
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1018,9 +1096,76 @@ export default function OrderHistory() {
                       </div>
                     </div>
 
+                    {/* ── PENDING PAYMENT SUMMARY STRIP (always visible if pending) ── */}
+                    {isPaymentPending && reconCountdown && (
+                      <div
+                        style={{
+                          background: '#fffbeb',
+                          borderTop: '1px solid #fde68a',
+                          padding: '10px 18px',
+                          fontSize: 12.5,
+                          color: '#92400e',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10
+                        }}
+                      >
+                        <div style={{ lineHeight: 1.45 }}>
+                          <strong>⏳ Payment Verification Pending:</strong> If you have already paid, please wait — it will be automatically verified and confirmed within <strong>{reconCountdown.exactText}</strong> (next check at <strong>{reconCountdown.nextLabel}</strong>).
+                        </div>
+                        {(order.cashfreeOrderId || order.razorpayOrderId) && (
+                          <button
+                            type="button"
+                            disabled={syncingPaymentId === order._id}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleSyncPendingPayment(order)
+                            }}
+                            style={{
+                              background: '#d97706',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: 6,
+                              padding: '6px 12px',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              flexShrink: 0
+                            }}
+                          >
+                            {syncingPaymentId === order._id ? 'Checking...' : 'Check Payment Now'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* ── EXPANDED BODY ── */}
                     {isExpanded && (
                       <div className="oh-body">
+                        {/* Pending Cancel Request Alert */}
+                        {hasPendingCancel && order.status !== 'CANCELLED' && (
+                          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '12px 16px', marginBottom: 14, fontSize: 13, color: '#92400e', lineHeight: 1.5 }}>
+                            <div style={{ fontWeight: 800, marginBottom: 2 }}>⏳ Cancellation Request Pending Admin Approval</div>
+                            <div>
+                              Your cancellation request has been sent to Admin for review.
+                              {order.cancelRequest?.reason && <> Reason: <strong>{order.cancelRequest.reason}</strong>.</>}
+                            </div>
+                            {order.cancelRequest?.estimatedRefundAmount > 0 && (
+                              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: '#166534' }}>
+                                Once approved, your 95% refund (₹{Math.round(order.cancelRequest.estimatedRefundAmount).toLocaleString('en-IN')}) will be initiated automatically.
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Rejected Cancel Request Alert */}
+                        {cancelReqStatus === 'REJECTED' && order.status !== 'CANCELLED' && (
+                          <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12.5, color: '#334155' }}>
+                            <strong>Cancellation Request Declined:</strong> {order.cancelRequest?.adminNote || 'This order remains active and in processing.'}
+                          </div>
+                        )}
 
                         {/* STEPPER / LIFECYCLE */}
                         {order.status === 'CANCELLED' ? (
@@ -2187,15 +2332,15 @@ export default function OrderHistory() {
         <div className="oh-modal-overlay">
           <div className="oh-modal" style={{maxWidth: 440}}>
             <div className="oh-modal-header">
-              <div className="oh-modal-title" style={{color: '#dc2626'}}>Cancel Order</div>
+              <div className="oh-modal-title" style={{color: '#dc2626'}}>Request Order Cancellation</div>
               <button className="oh-modal-close" onClick={() => setShowCancelModal(false)}>×</button>
             </div>
             <form onSubmit={handleConfirmCancel}>
               <div className="oh-modal-body">
                 <p style={{fontSize: 13, color: '#6b7280', marginBottom: 16, lineHeight: 1.5}}>
-                  Are you sure you want to cancel this order?
+                  Are you sure you want to submit a cancellation request for this order?
                   <br />
-                  <span style={{fontWeight: 700, color: '#212121'}}>Note:</span> COD advance payment refunds will be processed back to the original source method minus standard Cashfree payment gateway transaction fees.
+                  <span style={{fontWeight: 700, color: '#212121'}}>Note:</span> Your request will be reviewed by Admin. Once approved, <strong>95%</strong> of your paid amount will be refunded to your original payment method in 2-5 business days (5% processing fee applies).
                 </p>
                 <div className="oh-form-group">
                   <label className="oh-form-label">Reason for cancellation</label>
@@ -2211,7 +2356,7 @@ export default function OrderHistory() {
               <div className="oh-modal-footer">
                 <button type="button" className="oh-modal-btn cancel" onClick={() => setShowCancelModal(false)}>Keep Order</button>
                 <button type="submit" className="oh-modal-btn save" style={{background: '#dc2626'}} disabled={loading}>
-                  Confirm Cancellation
+                  Submit Cancel Request
                 </button>
               </div>
             </form>

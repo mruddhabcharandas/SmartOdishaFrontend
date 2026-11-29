@@ -11,8 +11,35 @@ export default function PaymentVerification() {
   const [processingId, setProcessingId] = useState(null)
   const [tab, setTab] = useState('pending') // 'pending' | 'history'
   const [expandedId, setExpandedId] = useState(null)
+  const [reconcileInfo, setReconcileInfo] = useState(null)
+  const [reconciling, setReconciling] = useState(false)
 
   const toggleExpand = (id) => setExpandedId(expandedId === id ? null : id)
+
+  const loadReconcileStatus = async () => {
+    try {
+      const { data } = await api.get('/api/orders/reconcile-status', { params: { days: 7 } })
+      setReconcileInfo(data)
+    } catch {}
+  }
+
+  const runManualReconciliation = async () => {
+    setReconciling(true)
+    try {
+      const { data } = await api.post('/api/orders/reconcile-payments', { days: 7, limit: 200 })
+      notify(
+        `Reconciliation complete: Checked ${data.checked || 0} pending order(s), Finalized ${data.reconciled || 0} paid order(s).`,
+        data.reconciled > 0 ? 'success' : 'info'
+      )
+      loadReconcileStatus()
+      if (tab === 'pending') loadPending()
+      else loadHistory()
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Payment reconciliation failed', 'error')
+    } finally {
+      setReconciling(false)
+    }
+  }
 
   const loadPending = async () => {
     setLoading(true)
@@ -37,6 +64,10 @@ export default function PaymentVerification() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    loadReconcileStatus()
+  }, [])
 
   useEffect(() => {
     if (tab === 'pending') loadPending()
@@ -99,7 +130,7 @@ export default function PaymentVerification() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Payment Verification</h1>
           <p className="text-sm text-gray-500">
-            Verify manual UPI and Bank Transfer payments.
+            Verify manual UPI transfers and run Razorpay / Cashfree 7-day auto-reconciliation.
           </p>
         </div>
         
@@ -117,6 +148,50 @@ export default function PaymentVerification() {
             History
           </button>
         </div>
+      </div>
+
+      {/* 7-Day Automated & Manual Gateway Payment Reconciliation Panel */}
+      <div className="bg-gradient-to-r from-indigo-50 via-white to-blue-50 border border-indigo-200/80 rounded-3xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white">
+              Auto-Sync 12 AM & 12 PM IST
+            </span>
+            <span className="text-xs font-bold text-indigo-950">
+              Online Gateway Reconciliation (Last 7 Days)
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            Automatically verifies pending Razorpay / Cashfree orders from the past 7 days and triggers full order confirmation, stock deduction, billing & emails if paid.
+          </p>
+          {reconcileInfo && (
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600 pt-1">
+              <span>
+                Pending (7d): <strong className="text-amber-700">{reconcileInfo.pendingCount ?? 0} order(s)</strong>
+              </span>
+              <span>•</span>
+              <span>
+                Next Scheduled Run: <strong className="text-indigo-700">{reconcileInfo.nextRunLabel}</strong> ({reconcileInfo.formattedRemaining} remaining)
+              </span>
+              {reconcileInfo.lastRun && (
+                <>
+                  <span>•</span>
+                  <span>
+                    Last Run: <strong>{new Date(reconcileInfo.lastRun.runAt).toLocaleString('en-IN')}</strong> ({reconcileInfo.lastRun.reconciled} fixed / {reconcileInfo.lastRun.checked} checked)
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={reconciling}
+          onClick={runManualReconciliation}
+          className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider shadow-sm transition-all flex-shrink-0"
+        >
+          {reconciling ? '🔄 Reconciling 7 Days...' : '🔄 Reconcile Last 7 Days Now'}
+        </button>
       </div>
 
       <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm">

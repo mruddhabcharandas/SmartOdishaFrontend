@@ -75,6 +75,7 @@ export default function App() {
         <Route path="subcategories" element={<SubCategories />} />
         <Route path="billing" element={<Billing />} />
         <Route path="orders" element={<Orders />} />
+        <Route path="cancel-requests" element={<Orders defaultCancelStatus="PENDING" />} />
         <Route path="payment-verification" element={<PaymentVerification />} />
         <Route path="coupons" element={<Coupons />} />
         <Route path="partners" element={<Partners />} />

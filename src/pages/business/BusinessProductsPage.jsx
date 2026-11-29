@@ -641,6 +641,8 @@ export default function BusinessProductsPage() {
       notify('Product deleted successfully', 'success')
     } catch (err) {
       notify(err.response?.data?.error || 'Delete failed', 'error')
+      throw err
+    }
   }
 
   if (loading) {

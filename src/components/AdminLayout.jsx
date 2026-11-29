@@ -180,6 +180,7 @@ export default function AdminLayout() {
       title: 'Commerce & Orders',
       items: [
         { to: '/admin/orders', label: 'Orders & Shipments', icon: 'orders', permission: 'orders' },
+        { to: '/admin/cancel-requests', label: 'Cancel Approvals', icon: 'requests', permission: 'orders' },
         { to: '/admin/billing', label: 'Billing Invoices', icon: 'billing', permission: 'billing' },
         { to: '/admin/payment-verification', label: 'Payment Verification', icon: 'payments', permission: 'payment-verification' }
       ]

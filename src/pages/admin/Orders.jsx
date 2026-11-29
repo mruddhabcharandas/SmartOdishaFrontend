@@ -3,10 +3,13 @@ import api from '../../lib/api'
 import { io } from 'socket.io-client'
 import { useToast } from '../../components/Toast'
 
-export default function Orders(){
+export default function Orders({ defaultCancelStatus = '' }) {
   const { notify } = useToast()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState('')
+  const [cancelStatus, setCancelStatus] = useState(defaultCancelStatus)
+  const [pendingCancelCount, setPendingCancelCount] = useState(0)
+  const [adminNotes, setAdminNotes] = useState({})
   const [billQuery, setBillQuery] = useState('')
   const [billResults, setBillResults] = useState([])
   const [page, setPage] = useState(1)
@@ -17,16 +20,77 @@ export default function Orders(){
   const [actionLoading, setActionLoading] = useState(null)
   const [syncingAll, setSyncingAll] = useState(false)
 
+  useEffect(() => {
+    setCancelStatus(defaultCancelStatus || '')
+    if (defaultCancelStatus) setStatus('')
+  }, [defaultCancelStatus])
+
   const load = async (p = 1) => {
     setLoading(true)
     try {
-      const { data } = await api.get('/api/orders', { params: { status: status || undefined, page: p, limit } })
+      const { data } = await api.get('/api/orders', {
+        params: {
+          status: status || undefined,
+          cancelStatus: cancelStatus || undefined,
+          page: p,
+          limit
+        }
+      })
       setItems(data.items || [])
+      setPendingCancelCount(Number(data.pendingCancelCount || 0))
       setPage(p)
     } catch {
       notify('Failed to load orders', 'error')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const approveCancelRequest = async (order) => {
+    const orderNum = order.orderNumber || order._id.slice(-6).toUpperCase()
+    const estRefund = order.cancelRequest?.estimatedRefundAmount || 0
+    const confirmMsg = estRefund > 0
+      ? `Approve cancellation for #${orderNum} and initiate 95% refund of ₹${estRefund.toLocaleString('en-IN')}?`
+      : `Approve cancellation for #${orderNum} and restore stock?`
+    if (!window.confirm(confirmMsg)) return
+
+    setActionLoading(`${order._id}-cancel-approve`)
+    try {
+      const { data } = await api.post(`/api/orders/${order._id}/cancel-approve`, {
+        adminNote: adminNotes[order._id] || ''
+      })
+      notify(data?.message || 'Cancellation approved & refund initiated!', 'success')
+      setAdminNotes(prev => {
+        const next = { ...prev }
+        delete next[order._id]
+        return next
+      })
+      load(page)
+    } catch (err) {
+      notify(err?.response?.data?.message || err?.response?.data?.error || 'Failed to approve cancellation', 'error')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const rejectCancelRequest = async (order) => {
+    const note = (adminNotes[order._id] || '').trim()
+    setActionLoading(`${order._id}-cancel-reject`)
+    try {
+      const { data } = await api.post(`/api/orders/${order._id}/cancel-reject`, {
+        adminNote: note || 'Order is under processing and cannot be cancelled.'
+      })
+      notify(data?.message || 'Cancellation request rejected', 'info')
+      setAdminNotes(prev => {
+        const next = { ...prev }
+        delete next[order._id]
+        return next
+      })
+      load(page)
+    } catch (err) {
+      notify(err?.response?.data?.message || err?.response?.data?.error || 'Failed to reject request', 'error')
+    } finally {
+      setActionLoading(null)
     }
   }
 
@@ -81,41 +145,45 @@ export default function Orders(){
 
   useEffect(() => {
     const socket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000');
-    
+
     socket.on('connect', () => {
       socket.emit('join_admin');
     });
 
     socket.on('new_offline_order', (order) => {
       notify(`New Offline Payment Request from ${order.customer.name}`, 'info');
-      load(page); // Reload the current page to show the new order
-      
-      // Play a notification sound
+      load(page);
       try {
         const audio = new Audio('/notification.mp3');
         audio.play();
-      } catch (err) {
-        console.log('Audio playback blocked');
-      }
+      } catch {}
     });
 
     socket.on('new_manual_payment', (order) => {
       notify(`New Manual Payment submitted by ${order.customer.name}`, 'info');
       load(page);
-      
       try {
         const audio = new Audio('/notification.mp3');
         audio.play();
-      } catch (err) {
-        console.log('Audio playback blocked');
-      }
+      } catch {}
+    });
+
+    socket.on('new_cancel_request', (payload) => {
+      const ordLabel = payload?.orderNumber || String(payload?._id || '').slice(-6).toUpperCase();
+      notify(`Cancellation Request for #${ordLabel} from ${payload?.customer?.name || payload?.requestedBy || 'User'}`, 'info');
+      load(page);
+      try {
+        const audio = new Audio('/notification.mp3');
+        audio.play();
+      } catch {}
     });
 
     return () => socket.disconnect();
-  }, [page]);
+  }, [page, status, cancelStatus]);
 
-  useEffect(()=>{ load(1) }, [status])
-  const update = async(id, s)=>{ 
+  useEffect(() => { load(1) }, [status, cancelStatus])
+
+  const update = async (id, s) => {
     setActionLoading(`${id}-${s}`)
     try {
       await api.patch(`/api/orders/${id}/status`, { status: s })
@@ -150,12 +218,55 @@ export default function Orders(){
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {cancelStatus === 'PENDING' ? 'Order Cancellation Approvals' : 'Orders'}
+          </h1>
           <p className="text-sm text-gray-500">
-            Manage your store orders and track customer purchases.
+            {cancelStatus === 'PENDING'
+              ? 'Review pending cancellation requests. Approving cancels the order, restores stock, and generates the 95% refund.'
+              : 'Manage store orders, cancellation approvals, and shipments.'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex bg-white border border-gray-200 rounded-xl p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setCancelStatus('')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                !cancelStatus ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              All Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStatus(''); setCancelStatus('PENDING') }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                cancelStatus === 'PENDING'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-amber-700 hover:bg-amber-50'
+              }`}
+            >
+              <span>⏳ Cancel Requests</span>
+              {pendingCancelCount > 0 && (
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                  cancelStatus === 'PENDING' ? 'bg-white text-amber-700' : 'bg-amber-100 text-amber-800'
+                }`}>
+                  {pendingCancelCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStatus(''); setCancelStatus('ALL_REQUESTS') }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                cancelStatus === 'ALL_REQUESTS' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              Cancel History
+            </button>
+          </div>
+
           <div className="relative">
             <select
               className="appearance-none bg-white border border-gray-200 text-gray-900 text-sm rounded-xl pl-4 pr-10 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm transition-all"
@@ -176,7 +287,7 @@ export default function Orders(){
           </div>
           <div className="relative">
             <input
-              className="bg-white border border-gray-200 text-gray-900 text-sm rounded-xl pl-10 pr-4 py-2.5 w-64 outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition-all"
+              className="bg-white border border-gray-200 text-gray-900 text-sm rounded-xl pl-10 pr-4 py-2.5 w-52 outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition-all"
               placeholder="Search invoice no..."
               value={billQuery}
               onChange={e => setBillQuery(e.target.value)}
@@ -200,6 +311,29 @@ export default function Orders(){
           </button>
         </div>
       </div>
+
+      {pendingCancelCount > 0 && cancelStatus !== 'PENDING' && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-black text-base flex-shrink-0">⏳</span>
+            <div>
+              <div className="text-xs font-black uppercase tracking-wider text-amber-900">
+                {pendingCancelCount} Order Cancellation Request{pendingCancelCount > 1 ? 's' : ''} Pending Approval
+              </div>
+              <div className="text-xs text-amber-800 mt-0.5">
+                Refunds (95%) are paused until Admin reviews and approves each cancellation request.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setStatus(''); setCancelStatus('PENDING') }}
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black uppercase tracking-wider shadow-xs self-start sm:self-auto"
+          >
+            Review Requests →
+          </button>
+        </div>
+      )}
       {billResults.length > 0 && (
         <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm p-4">
           <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Invoice Results</div>
@@ -269,22 +403,39 @@ export default function Orders(){
                     CANCELLED: 'bg-red-50 text-red-700 border-red-100',
                     CONFIRMED: 'bg-blue-50 text-blue-700 border-blue-100',
                     NEW: 'bg-amber-50 text-amber-700 border-amber-100',
+                    PENDING_PAYMENT: 'bg-orange-50 text-orange-700 border-orange-200',
                     PENDING_CASH_APPROVAL: 'bg-purple-50 text-purple-700 border-purple-100'
                   };
+                  const hasPendingCancel = o.cancelRequest?.status === 'PENDING';
+                  const hasRejectedCancel = o.cancelRequest?.status === 'REJECTED';
                   return (
                     <Fragment key={o._id}>
                       <tr 
-                        className={`group hover:bg-gray-50/50 transition-all cursor-pointer ${isExpanded ? 'bg-gray-50/80' : ''}`}
+                        className={`group hover:bg-gray-50/50 transition-all cursor-pointer ${hasPendingCancel ? 'bg-amber-50/35' : isExpanded ? 'bg-gray-50/80' : ''}`}
                         onClick={() => toggle(o._id)}
                       >
                         <td className="px-6 py-4">
                           <div className="font-bold text-gray-900">{o.customer.name}</div>
-                          <div className="text-[11px] text-gray-400 font-medium tracking-tight">{o.customer.phone}</div>
+                          <div className="text-[11px] text-gray-400 font-medium tracking-tight">
+                            {o.customer.phone} {o.orderNumber ? `• #${o.orderNumber}` : ''}
+                          </div>
                         </td>
                         <td className="px-6 py-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusColors[o.status] || 'bg-gray-50 text-gray-600'}`}>
-                            {o.status}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusColors[o.status] || 'bg-gray-50 text-gray-600'}`}>
+                              {o.status}
+                            </span>
+                            {hasPendingCancel && (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
+                                ⏳ Cancel Request
+                              </span>
+                            )}
+                            {hasRejectedCancel && o.status !== 'CANCELLED' && (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-gray-100 text-gray-500 border border-gray-200">
+                                Cancel Declined
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4">
                           <div className="font-black text-gray-900">₹{o.totalEstimate.toLocaleString()}</div>
@@ -369,13 +520,98 @@ export default function Orders(){
                               <div className="space-y-4">
                                 <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400">Payment & Actions</h4>
                                 <div className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm space-y-6">
+                                  {/* Pending Cancellation Approval Card */}
+                                  {hasPendingCancel && (
+                                    <div
+                                      onClick={e => e.stopPropagation()}
+                                      className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-3"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-black uppercase tracking-wider text-amber-900">
+                                          ⏳ Cancellation Request Pending Approval
+                                        </span>
+                                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900">
+                                          By {o.cancelRequest?.requestedBy || 'customer'}
+                                        </span>
+                                      </div>
+                                      <div className="text-xs text-amber-900 space-y-1">
+                                        <div>
+                                          <span className="font-bold">Reason:</span> {o.cancelRequest?.reason || 'No reason provided'}
+                                        </div>
+                                        {o.cancelRequest?.requestedAt && (
+                                          <div className="text-[11px] text-amber-700">
+                                            Requested on {new Date(o.cancelRequest.requestedAt).toLocaleString('en-IN')}
+                                          </div>
+                                        )}
+                                        {o.cancelRequest?.estimatedRefundAmount > 0 ? (
+                                          <div className="mt-2 p-2.5 rounded-xl bg-white border border-amber-200 text-emerald-800 font-bold">
+                                            Refund upon approval (95%): ₹{Number(o.cancelRequest.estimatedRefundAmount).toLocaleString('en-IN')}
+                                            <span className="block text-[10px] text-gray-500 font-medium">
+                                              Gateway: {o.paymentGateway || (o.razorpayOrderId ? 'RAZORPAY' : 'CASHFREE')} · 5% cancellation deduction retained
+                                            </span>
+                                          </div>
+                                        ) : (
+                                          <div className="text-[11px] text-amber-800 font-semibold">
+                                            No online advance payment detected — approving will cancel order & restore inventory stock.
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <input
+                                        type="text"
+                                        placeholder="Optional admin note (shown to customer if rejected)..."
+                                        value={adminNotes[o._id] || ''}
+                                        onChange={e => {
+                                          const val = e.target.value
+                                          setAdminNotes(prev => ({ ...prev, [o._id]: val }))
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-medium text-gray-800 outline-none focus:border-amber-500"
+                                      />
+
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={actionLoading === `${o._id}-cancel-approve` || actionLoading === `${o._id}-cancel-reject`}
+                                          onClick={() => approveCancelRequest(o)}
+                                          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black uppercase tracking-wider shadow-xs disabled:opacity-50"
+                                        >
+                                          {actionLoading === `${o._id}-cancel-approve`
+                                            ? 'Processing...'
+                                            : o.cancelRequest?.estimatedRefundAmount > 0
+                                            ? '✓ Approve & Refund (95%)'
+                                            : '✓ Approve Cancel'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={actionLoading === `${o._id}-cancel-approve` || actionLoading === `${o._id}-cancel-reject`}
+                                          onClick={() => rejectCancelRequest(o)}
+                                          className="px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-[11px] font-black uppercase tracking-wider disabled:opacity-50"
+                                        >
+                                          {actionLoading === `${o._id}-cancel-reject` ? 'Rejecting...' : '✕ Reject Request'}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {o.status === 'CANCELLED' && (
+                                    <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+                                      <div className="font-black uppercase tracking-wider">❌ Order Cancelled</div>
+                                      {o.refundReason && <div>Reason: {o.refundReason}</div>}
+                                      {o.refundAmount > 0 && (
+                                        <div className="font-bold text-emerald-700">
+                                          95% Refund: ₹{Number(o.refundAmount).toLocaleString('en-IN')} (Status: {o.refundStatus || 'PENDING'})
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+
                                   <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1">
                                       <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Method</div>
                                       <div className="flex items-center gap-2">
                                         <span className="text-lg">{o.paymentMethod === 'CASH' ? '💼' : '💳'}</span>
                                         <span className="text-xs font-black text-gray-900">
-                                          {o.paymentMethod === 'CASH' ? 'Offline Payment' : 'Online Payment'}
+                                          {o.paymentMethod === 'CASH' ? 'Offline Payment' : `${o.paymentMethod || 'Online'} (${o.paymentGateway || 'PG'})`}
                                         </span>
                                       </div>
                                     </div>
@@ -440,13 +676,13 @@ export default function Orders(){
                                         </button>
                                       )}
 
-                                      {!['DELIVERED', 'CANCELLED', 'FULFILLED', 'RETURNED', 'SHIPPED', 'OUT_FOR_DELIVERY'].includes(o.status) && !o.shipping?.waybill && !o.delhiveryOrderId && !o.delhiveryAwbNumber && !o.shiprocketOrderId && !o.shiprocketAwbNumber && (
+                                      {!hasPendingCancel && !['DELIVERED', 'CANCELLED', 'FULFILLED', 'RETURNED', 'SHIPPED', 'OUT_FOR_DELIVERY'].includes(o.status) && !o.shipping?.waybill && !o.delhiveryOrderId && !o.delhiveryAwbNumber && !o.shiprocketOrderId && !o.shiprocketAwbNumber && (
                                         <button
-                                          onClick={(e)=>{ e.stopPropagation(); update(o._id, 'CANCELLED').then(()=>notify('Order cancelled','success')).catch(()=>notify('Failed to cancel','error')) }}
-                                          disabled={actionLoading === `${o._id}-CANCELLED`}
+                                          onClick={(e)=>{ e.stopPropagation(); approveCancelRequest(o) }}
+                                          disabled={actionLoading === `${o._id}-cancel-approve`}
                                           className="px-4 py-2 rounded-xl text-[10px] font-bold border bg-white hover:bg-red-50 text-red-600 border-red-100 hover:bg-red-100 transition-all disabled:opacity-50"
                                         >
-                                          {actionLoading === `${o._id}-CANCELLED` ? 'Cancelling...' : 'Cancel Order'}
+                                          {actionLoading === `${o._id}-cancel-approve` ? 'Cancelling...' : 'Cancel & Refund (95%)'}
                                         </button>
                                       )}
                                     </div>
@@ -470,10 +706,14 @@ export default function Orders(){
                                       {!o.shipping?.waybill ? (
                                         <button
                                           onClick={(e)=>{ e.stopPropagation(); setActionLoading(`${o._id}-SHIP`); createStandardShipment(o._id).finally(()=>setActionLoading(null)) }}
-                                          disabled={!['CONFIRMED', 'PACKED', 'SHIPPED'].includes(o.status) || actionLoading === `${o._id}-SHIP`}
+                                          disabled={hasPendingCancel || !['CONFIRMED', 'PACKED', 'SHIPPED'].includes(o.status) || actionLoading === `${o._id}-SHIP`}
                                           className="w-full bg-blue-600 text-white py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest shadow-lg shadow-blue-100 hover:bg-blue-500 transition-all transform hover:-translate-y-0.5 disabled:opacity-40 disabled:transform-none"
                                         >
-                                          {actionLoading === `${o._id}-SHIP` ? '🚀 Creating Shipment...' : '🚀 Create Express Shipment'}
+                                          {hasPendingCancel
+                                            ? '⏸ Shipment Paused (Cancel Request Pending)'
+                                            : actionLoading === `${o._id}-SHIP`
+                                            ? '🚀 Creating Shipment...'
+                                            : '🚀 Create Express Shipment'}
                                         </button>
                                       ) : (
                                         <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
