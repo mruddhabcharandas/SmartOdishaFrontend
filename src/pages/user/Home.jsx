@@ -39,11 +39,6 @@ export default function Home() {
     return () => clearInterval(interval)
   }, [heroSlides])
 
-  const freeDeliveryAbove = useMemo(() => {
-    const val = Number(publicSettings?.freeDeliveryAbove)
-    return Number.isFinite(val) && val > 0 ? val : 499
-  }, [publicSettings])
-
   const supportEmail = useMemo(() => {
     return String(publicSettings?.supportEmail || CONFIG.SUPPORT_EMAIL || '').trim()
   }, [publicSettings])
@@ -57,20 +52,20 @@ export default function Home() {
 
   const tickerLoop = useMemo(() => {
     const neutral = [
-      { key: 'n1', label: `Free Delivery on Orders Above ₹${freeDeliveryAbove}*`, pill: 'FREE SHIPPING' },
+      { key: 'n1', label: 'Free Delivery on Orders Above ₹499*', pill: 'FREE SHIPPING' },
       { key: 'n2', label: 'COD Available Across Odisha', pill: 'CASH ON DELIVERY' },
       { key: 'n3', label: '7-Day Easy Returns', pill: 'HASSLE-FREE' },
       { key: 'n4', label: '100% Secure Payments', pill: 'TRUSTED' }
     ]
     return [...neutral, ...neutral]
-  }, [freeDeliveryAbove])
+  }, [])
 
   return (
     <div className="home-root min-h-screen">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         * { box-sizing: border-box; }
-        body { font-family: 'DM Sans', sans-serif; }
+        body { font-family: 'Inter', sans-serif; }
         
         @keyframes float {
           0%, 100% { transform: translateY(0px); }
@@ -85,14 +80,14 @@ export default function Home() {
 
         .home-root {
           font-family: 'Inter', sans-serif;
-          background: #f8fafc;
+          background: linear-gradient(135deg, #f8fafc 0%, rgba(239, 246, 255, 0.45) 50%, rgba(238, 242, 255, 0.45) 100%);
           color: #0f172a;
         }
 
 
         .top-ticker {
-          background: linear-gradient(90deg, #090d16, #0f172a, #1e293b);
-          color: #e2e8f0;
+          background: linear-gradient(90deg, #1e3a8a, #3730a3, #4f46e5);
+          color: #f8fafc;
           padding: 8px 20px;
           font-size: 12px;
           font-weight: 600;
@@ -101,21 +96,21 @@ export default function Home() {
           justify-content: space-between;
           gap: 12px;
           flex-wrap: wrap;
-          border-bottom: 1px solid rgba(255,255,255,0.08);
+          border-bottom: 1px solid rgba(255,255,255,0.12);
         }
         @media (max-width: 640px) {
           .top-ticker { justify-content: center; text-align: center; gap: 8px; }
         }
         .ticker-right { display: flex; gap: 12px; }
-        .ticker-link { color: white; text-decoration: none; font-weight: 700; transition: all 0.2s; padding: 5px 14px; border-radius: 100px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.14); font-size:11px; letter-spacing: 0.08em; text-transform: uppercase; }
-        .ticker-link:hover { background: rgba(255,255,255,0.2); transform: translateY(-1px); }
+        .ticker-link { color: white; text-decoration: none; font-weight: 700; transition: all 0.2s; padding: 5px 14px; border-radius: 100px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22); font-size:11px; letter-spacing: 0.08em; text-transform: uppercase; }
+        .ticker-link:hover { background: rgba(255,255,255,0.26); transform: translateY(-1px); }
 
         .hero {
           color: white;
           padding: 80px 20px 100px;
           position: relative;
           overflow: hidden;
-          background: linear-gradient(135deg, #090d16 0%, #0f172a 52%, #1e1b4b 100%);
+          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #312e81 100%);
         }
         .hero::before {
           content: '';
@@ -126,7 +121,7 @@ export default function Home() {
           width: 800px;
           height: 500px;
           border-radius: 50%;
-          background: radial-gradient(ellipse, rgba(59,130,246,0.16), transparent 65%);
+          background: radial-gradient(ellipse, rgba(99,102,241,0.22), transparent 65%);
           pointer-events: none;
         }
         .hero-inner {
@@ -151,27 +146,28 @@ export default function Home() {
           align-items: center;
           gap: 8px;
           padding: 8px 18px;
-          background: rgba(255, 255, 255, 0.08);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          backdrop-filter: blur(10px);
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          backdrop-filter: blur(12px);
           border-radius: 100px;
           font-size: 11px;
-          font-weight: 700;
+          font-weight: 800;
           width: fit-content;
           letter-spacing: 0.14em;
           text-transform: uppercase;
-          color: #cbd5e1;
+          color: #bfdbfe;
         }
-        .hero-eyebrow span.dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.65); }
+        .hero-eyebrow span.dot { width: 6px; height: 6px; border-radius: 50%; background: #60a5fa; box-shadow: 0 0 8px rgba(96,165,250,0.7); }
         .hero-title {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: clamp(38px, 6vw, 68px);
+          font-family: 'Inter', sans-serif;
+          font-size: clamp(34px, 5.5vw, 60px);
+          font-weight: 900;
           line-height: 1.1;
-          letter-spacing: 0.03em;
+          letter-spacing: -0.025em;
           color: white;
         }
         .hero-title .accent {
-          background: linear-gradient(90deg, #93c5fd, #c7d2fe, #fde68a);
+          background: linear-gradient(90deg, #93c5fd, #a5b4fc, #d8b4fe);
           background-size: 200% 200%;
           -webkit-background-clip: text;
           background-clip: text;
@@ -181,8 +177,8 @@ export default function Home() {
         .hero-desc {
           font-size: 16px;
           line-height: 1.65;
-          color: #cbd5e1;
-          max-width: 540px;
+          color: #e2e8f0;
+          max-width: 560px;
           font-weight: 500;
         }
         @media (max-width: 640px) {
@@ -241,14 +237,14 @@ export default function Home() {
           gap: 12px;
         }
         .btn-primary {
-          background: linear-gradient(135deg, #2563eb, #4f46e5);
+          background: linear-gradient(135deg, #2563eb, #4f46e5, #7c3aed);
           color: white;
           border: none;
           padding: 15px 32px;
           border-radius: 14px;
           font-weight: 800;
           font-size: 11px;
-          letter-spacing: 0.15em;
+          letter-spacing: 0.12em;
           text-transform: uppercase;
           cursor: pointer;
           text-decoration: none;
@@ -257,11 +253,11 @@ export default function Home() {
           justify-content: center;
           gap: 8px;
           transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-          box-shadow: 0 10px 26px rgba(37,99,235,0.35);
+          box-shadow: 0 10px 26px rgba(79,70,229,0.35);
         }
         .btn-primary:hover {
           transform: translateY(-3px) scale(1.02);
-          box-shadow: 0 14px 32px rgba(37,99,235,0.48);
+          box-shadow: 0 14px 32px rgba(79,70,229,0.48);
         }
         .btn-secondary {
           background: rgba(255,255,255,0.08);
@@ -374,14 +370,14 @@ export default function Home() {
         }
         .feature-card {
           background: white;
-          border: 1px solid rgba(15,23,42,0.08);
-          border-radius: 18px;
+          border: 1px solid rgba(199,210,254,0.8);
+          border-radius: 20px;
           padding: 24px 20px;
           display: flex;
           flex-direction: column;
           align-items: center;
           gap: 12px;
-          box-shadow: 0 4px 16px rgba(15,23,42,0.04);
+          box-shadow: 0 10px 25px -5px rgba(226,232,240,0.6);
           text-align: center;
           transition: all 0.3s ease;
           cursor: pointer;
@@ -394,28 +390,28 @@ export default function Home() {
         .feature-card:nth-child(3) { animation-delay: 0.2s; }
         .feature-card:nth-child(4) { animation-delay: 0.3s; }
         @keyframes fadeInUp { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform: translateY(0); } }
-        .feature-card::before { content: ''; position: absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg, transparent, rgba(37,99,235,0.35), transparent); opacity:0; transition: opacity 0.2s; }
+        .feature-card::before { content: ''; position: absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg, transparent, rgba(79,70,229,0.35), transparent); opacity:0; transition: opacity 0.2s; }
         .feature-card:hover {
           transform: translateY(-4px);
-          box-shadow: 0 12px 28px rgba(15,23,42,0.09);
-          border-color: rgba(37,99,235,0.22);
+          box-shadow: 0 16px 32px rgba(79,70,229,0.12);
+          border-color: rgba(99,102,241,0.35);
         }
         .feature-card:hover::before { opacity:1; }
         .feature-icon {
           width: 56px;
           height: 56px;
           background: linear-gradient(135deg, #eff6ff, #eef2ff);
-          border: 1px solid rgba(37,99,235,0.12);
+          border: 1px solid #dbeafe;
           border-radius: 16px;
           display: flex;
           align-items: center;
           justify-content: center;
           flex-shrink: 0;
         }
-        .feature-icon svg { width: 24px; height: 24px; color: #2563eb; }
+        .feature-icon svg { width: 24px; height: 24px; color: #4f46e5; }
         .feature-text h4 {
           font-size: 14px;
-          font-weight: 700;
+          font-weight: 800;
           color: #0f172a;
           margin: 0;
         }
@@ -447,10 +443,10 @@ export default function Home() {
           gap: 4px;
         }
         .section-eyebrow {
-          font-size: 9px;
-          font-weight: 700;
+          font-size: 10px;
+          font-weight: 800;
           text-transform: uppercase;
-          letter-spacing: 0.18em;
+          letter-spacing: 0.16em;
           color: #4f46e5;
           display: flex;
           align-items: center;
@@ -458,12 +454,12 @@ export default function Home() {
         }
         .section-eyebrow::before { content: ''; width: 20px; height: 2px; background: rgba(79,70,229,0.35); border-radius: 2px; }
         .section-title {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: clamp(24px, 4vw, 36px);
-          font-weight: 700;
-          color: #1e1b2e;
+          font-family: 'Inter', sans-serif;
+          font-size: clamp(24px, 3.6vw, 34px);
+          font-weight: 900;
+          color: #0f172a;
           margin: 0;
-          letter-spacing: 0.03em;
+          letter-spacing: -0.025em;
         }
         .section-subtitle {
           font-size: 13px;
@@ -536,7 +532,7 @@ export default function Home() {
         .boutique-store-banner {
           height: 76px;
           width: 100%;
-          background: linear-gradient(135deg, #090d16 0%, #0f172a 55%, #1e3a8a 100%);
+          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #312e81 100%);
           position: relative;
           display: flex;
           align-items: flex-start;
@@ -679,9 +675,9 @@ export default function Home() {
           transition: all 0.2s;
         }
         .boutique-store-card:hover .boutique-action {
-          background: #0f172a;
+          background: linear-gradient(135deg, #2563eb, #4f46e5, #7c3aed);
           color: white;
-          border-color: #0f172a;
+          border-color: transparent;
         }
 
         .products-grid {
@@ -750,7 +746,7 @@ export default function Home() {
           gap: 8px;
         }
         .product-price {
-          font-family: 'Bebas Neue', sans-serif;
+          font-family: 'Inter', sans-serif;
           font-size: 20px;
           font-weight: 700;
           color: #4f46e5;
@@ -763,7 +759,7 @@ export default function Home() {
         }
 
         .offers {
-          background: #f8fafc;
+          background: transparent;
         }
         .offers-grid {
           display: grid;
@@ -773,16 +769,16 @@ export default function Home() {
         @media (min-width: 768px) { .offers-grid { grid-template-columns: repeat(2, 1fr); gap: 20px; } }
         .offer-card {
           position: relative;
-          border-radius: 18px;
+          border-radius: 22px;
           overflow: hidden;
           aspect-ratio: 16/9;
-          background: linear-gradient(135deg, #090d16 0%, #0f172a 55%, #1e3a8a 100%);
-          box-shadow: 0 8px 24px rgba(15,23,42,0.14);
+          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #312e81 100%);
+          box-shadow: 0 10px 28px rgba(30,58,138,0.18);
           transition: all 0.3s ease;
         }
         .offer-card:hover {
           transform: translateY(-4px);
-          box-shadow: 0 14px 36px rgba(30,58,138,0.22);
+          box-shadow: 0 16px 36px rgba(79,70,229,0.26);
         }
         .offer-card::before {
           content: '';
@@ -808,7 +804,7 @@ export default function Home() {
         .offer-tag {
           display: inline-flex;
           background: white;
-          color: #0f172a;
+          color: #4f46e5;
           padding: 6px 16px;
           border-radius: 100px;
           font-size: 11px;
@@ -819,12 +815,12 @@ export default function Home() {
           margin-bottom: 12px;
         }
         .offer-title {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: clamp(24px, 4vw, 36px);
-          font-weight: 700;
+          font-family: 'Inter', sans-serif;
+          font-size: clamp(22px, 3.4vw, 32px);
+          font-weight: 900;
           margin: 0 0 8px 0;
-          line-height: 1.2;
-          letter-spacing: 0.03em;
+          line-height: 1.15;
+          letter-spacing: -0.02em;
         }
         .offer-desc {
           font-size: 13px;
@@ -836,13 +832,13 @@ export default function Home() {
           width: fit-content;
           margin-top: 20px;
           background: white;
-          color: #0f172a;
+          color: #4f46e5;
           border: none;
           padding: 12px 24px;
           border-radius: 12px;
           font-weight: 800;
           font-size: 11px;
-          letter-spacing: 0.15em;
+          letter-spacing: 0.12em;
           text-transform: uppercase;
           cursor: pointer;
           text-decoration: none;
@@ -856,7 +852,7 @@ export default function Home() {
         }
 
         .ticker {
-          background: linear-gradient(90deg, #090d16, #0f172a, #1e293b);
+          background: linear-gradient(90deg, #1e3a8a, #3730a3, #4f46e5);
           padding: 12px 0;
           overflow: hidden;
         }
@@ -881,7 +877,7 @@ export default function Home() {
         }
         .ticker-highlight {
           background: white;
-          color: #0f172a;
+          color: #4f46e5;
           padding: 6px 18px;
           border-radius: 100px;
           font-weight: 800;
@@ -891,7 +887,7 @@ export default function Home() {
         }
 
         .stats {
-          background: linear-gradient(135deg, #090d16 0%, #0f172a 52%, #1e1b4b 100%);
+          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #312e81 100%);
           color: white;
           padding: 60px 20px;
           position: relative;
@@ -916,13 +912,13 @@ export default function Home() {
           transform: translateY(-4px);
         }
         .stat-num {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: clamp(36px, 6vw, 48px);
-          font-weight: 700;
+          font-family: 'Inter', sans-serif;
+          font-size: clamp(32px, 5vw, 44px);
+          font-weight: 900;
           line-height: 1;
           margin-bottom: 8px;
           color: white;
-          letter-spacing: 0.03em;
+          letter-spacing: -0.025em;
         }
         .stat-label {
           font-size: 13px;
@@ -941,7 +937,7 @@ export default function Home() {
 
       {/* Top Ticker */}
       <div className="top-ticker">
-        <span>✦ Free Delivery over ₹{freeDeliveryAbove} (selected orders) • T&amp;C Apply • 7-Day Returns</span>
+        <span>✦ Free Delivery over ₹499 (selected orders) • T&amp;C Apply • 7-Day Returns</span>
         <div className="ticker-right">
           <Link to="/orders" className="ticker-link">Track Order</Link>
           <a href={`https://wa.me/${whatsappNumber || CONFIG.SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="ticker-link">24/7 Support</a>
@@ -952,8 +948,8 @@ export default function Home() {
       <section className="hero relative overflow-hidden">
         {/* Animated background elements */}
         <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-          <div className="absolute -top-20 -left-20 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl floating"></div>
-          <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl floating" style={{ animationDelay: '3s' }}></div>
+          <div className="absolute -top-20 -left-20 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl floating"></div>
+          <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl floating" style={{ animationDelay: '3s' }}></div>
         </div>
         <div className="hero-inner">
           <div className="hero-left">
@@ -1031,7 +1027,7 @@ export default function Home() {
           </div>
           <div className="feature-text">
             <h4>Free Delivery</h4>
-            <p>On orders above ₹{freeDeliveryAbove} • T&amp;C apply</p>
+            <p>On orders above ₹499 • T&amp;C apply</p>
           </div>
         </div>
         <div className="feature-card">
@@ -1258,7 +1254,7 @@ export default function Home() {
             </div>
 
             <div className="flex flex-wrap gap-4 items-center">
-              <Link to="/business/login" className="px-6 py-3 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 rounded-xl text-white text-xs font-black uppercase tracking-widest hover:shadow-lg hover:scale-105 transition-all shadow-xl shadow-slate-900/20">
+              <Link to="/business/login" className="px-6 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-xl text-white text-xs font-black uppercase tracking-widest hover:shadow-lg hover:scale-105 transition-all shadow-xl shadow-indigo-900/20">
                 Seller Login
               </Link>
               <a href={`mailto:${supportEmail}`} className="flex items-center gap-2 text-gray-600 hover:text-indigo-600 transition-colors">
