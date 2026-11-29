@@ -80,7 +80,7 @@ export default function Home() {
 
         .home-root {
           font-family: 'Inter', sans-serif;
-          background: linear-gradient(135deg, #f8fafc 0%, rgba(239, 246, 255, 0.45) 50%, rgba(238, 242, 255, 0.45) 100%);
+          background: linear-gradient(135deg, #d9e1ec 0%, #cdd9ee 50%, #dde2f5 100%);
           color: #0f172a;
         }
 
