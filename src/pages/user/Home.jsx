@@ -773,6 +773,18 @@ export default function Home() {
             {visibleStores.map((store) => {
               const storeImage = store.sellerAvatar || store.logo || store.image
               const initial = (store.name || 'S').trim().charAt(0).toUpperCase()
+              const storeLocation = (() => {
+                const addr = store.address
+                if (!addr) return 'Verified Odisha Storefront'
+                if (typeof addr === 'string') return addr.trim() || 'Verified Odisha Storefront'
+                if (typeof addr === 'object') {
+                  const primary = [addr.city, addr.state].filter(Boolean)
+                  if (primary.length > 0) return primary.join(', ')
+                  const secondary = [addr.line1, addr.line2, addr.pincode].filter(Boolean)
+                  if (secondary.length > 0) return secondary.join(', ')
+                }
+                return 'Verified Odisha Storefront'
+              })()
               return (
                 <Link
                   key={store._id}
@@ -806,7 +818,7 @@ export default function Home() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 truncate mt-0.5">
-                      {store.address || 'Verified Odisha Storefront'}
+                      {storeLocation}
                     </p>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 mt-2">
                       Visit Storefront &rarr;
