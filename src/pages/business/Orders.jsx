@@ -566,7 +566,7 @@ export default function BusinessOrders() {
                                           </button>
                                           {o.shipping.trackingUrl && (
                                             <a
-                                              href={o.shipping.trackingUrl}
+                                              href={o.shipping?.provider === 'SHADOWFAX' ? `https://tracker.shadowfax.in/#/track/${o.shipping.waybill}/Fwd` : o.shipping.trackingUrl}
                                               target="_blank"
                                               rel="noreferrer"
                                               className="px-3 py-1.5 bg-blue-600 text-white font-bold rounded-xl text-xs hover:bg-blue-700 transition-all"
@@ -779,7 +779,7 @@ export default function BusinessOrders() {
                             </button>
                             {o.shipping.trackingUrl && (
                               <a
-                                href={o.shipping.trackingUrl}
+                                href={o.shipping?.provider === 'SHADOWFAX' ? `https://tracker.shadowfax.in/#/track/${o.shipping.waybill}/Fwd` : o.shipping.trackingUrl}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="px-2.5 py-1 bg-blue-600 text-white font-bold rounded-lg text-[11px]"

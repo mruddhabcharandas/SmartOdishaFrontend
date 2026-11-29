@@ -531,7 +531,9 @@ export default function OrderSuccess() {
               const provider = order.shipping?.provider || (order.shadowfaxAwb ? 'SHADOWFAX' : 'DELHIVERY');
               const isShadowfax = provider === 'SHADOWFAX';
               const waybill = order.shipping?.waybill || (isShadowfax ? order.shadowfaxAwb : order.delhiveryWaybill);
-              const trackUrl = order.shipping?.trackingUrl || (isShadowfax ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd` : `https://www.delhivery.com/track/package/${waybill}`);
+              const trackUrl = isShadowfax
+                ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd`
+                : (order.shipping?.trackingUrl || `https://www.delhivery.com/track/package/${waybill}`);
               return (
                 <div className="os-timeline-w">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>

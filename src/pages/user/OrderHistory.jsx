@@ -1660,10 +1660,9 @@ export default function OrderHistory() {
                               <button className="oh-btn blue" onClick={() => {
                                 const provider = order.shipping?.provider || (order.shadowfaxAwb ? 'SHADOWFAX' : 'DELHIVERY')
                                 const waybill = order.shipping?.waybill || (provider === 'SHADOWFAX' ? order.shadowfaxAwb : order.delhiveryWaybill)
-                                const fallbackUrl = provider === 'SHADOWFAX'
+                                const url = provider === 'SHADOWFAX'
                                   ? `https://tracker.shadowfax.in/#/track/${waybill}/Fwd`
-                                  : `https://www.delhivery.com/track/package/${waybill}`
-                                const url = order.shipping?.trackingUrl || fallbackUrl
+                                  : (order.shipping?.trackingUrl || `https://www.delhivery.com/track/package/${waybill}`)
                                 window.open(url, '_blank')
                               }}>
                                 <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>

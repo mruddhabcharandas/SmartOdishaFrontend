@@ -751,7 +751,7 @@ export default function Orders({ defaultCancelStatus = '' }) {
                                               <span>🏷️</span> Print Label
                                             </button>
                                             {o.shipping.trackingUrl && (
-                                              <a href={o.shipping.trackingUrl} target="_blank" rel="noreferrer" className="px-4 py-2 bg-blue-600 text-white text-[10px] font-black uppercase rounded-xl shadow-md hover:bg-blue-500 transition-all">Track</a>
+                                              <a href={o.shipping?.provider === 'SHADOWFAX' ? `https://tracker.shadowfax.in/#/track/${o.shipping.waybill}/Fwd` : o.shipping.trackingUrl} target="_blank" rel="noreferrer" className="px-4 py-2 bg-blue-600 text-white text-[10px] font-black uppercase rounded-xl shadow-md hover:bg-blue-500 transition-all">Track</a>
                                             )}
                                           </div>
                                         </div>
