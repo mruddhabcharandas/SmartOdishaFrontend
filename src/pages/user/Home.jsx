@@ -5,7 +5,6 @@ import { setSEO, injectJsonLd } from '../../shared/lib/seo.js'
 import api from '../../lib/api'
 import { getImageUrl } from '../../lib/cloudinary'
 import { useAuth } from '../../lib/AuthContext'
-import ProductCard from '../../components/ProductCard'
 
 export default function Home() {
   const { user } = useAuth()
@@ -13,12 +12,9 @@ export default function Home() {
 
   const [offers, setOffers] = useState([])
   const [stores, setStores] = useState([])
-  const [categories, setCategories] = useState([])
-  const [products, setProducts] = useState([])
   const [heroSlides, setHeroSlides] = useState([])
   const [publicSettings, setPublicSettings] = useState(null)
 
-  const [loadingProducts, setLoadingProducts] = useState(true)
   const [loadingSlides, setLoadingSlides] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
@@ -65,27 +61,6 @@ export default function Home() {
       })
       .catch(() => {
         if (!cancelled) setStores([])
-      })
-
-    api
-      .get('/api/public/categories')
-      .then(({ data }) => {
-        if (!cancelled) setCategories(Array.isArray(data) ? data : [])
-      })
-      .catch(() => {
-        if (!cancelled) setCategories([])
-      })
-
-    api
-      .get('/api/products?limit=8')
-      .then(({ data }) => {
-        if (!cancelled) setProducts(Array.isArray(data?.items) ? data.items : [])
-      })
-      .catch(() => {
-        if (!cancelled) setProducts([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingProducts(false)
       })
 
     api
@@ -144,8 +119,6 @@ export default function Home() {
     return digits.length === 10 ? `91${digits}` : digits
   }, [rawSupportPhone])
 
-  const featuredProducts = useMemo(() => products.slice(0, 8), [products])
-  const visibleCategories = useMemo(() => categories.slice(0, 10), [categories])
   const visibleOffers = useMemo(() => offers.slice(0, 4), [offers])
   const visibleStores = useMemo(() => stores.slice(0, 6), [stores])
 
@@ -342,24 +315,6 @@ export default function Home() {
                   </Link>
                 )}
               </div>
-
-              {/* Quick Category Links in Hero */}
-              {visibleCategories.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mr-1">
-                    Popular:
-                  </span>
-                  {visibleCategories.slice(0, 5).map((cat) => (
-                    <Link
-                      key={cat._id}
-                      to={`/products?category=${encodeURIComponent(cat._id)}`}
-                      className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-medium text-slate-200 hover:text-white transition-colors"
-                    >
-                      {cat.name}
-                    </Link>
-                  ))}
-                </div>
-              )}
             </div>
 
             {/* Hero Showcase Carousel / Editorial Frame */}
@@ -562,118 +517,6 @@ export default function Home() {
             </div>
           ))}
         </div>
-      </section>
-
-      {/* Categories Strip */}
-      {visibleCategories.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-14">
-          <div className="flex items-end justify-between gap-4 mb-5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-600">
-                Browse By Category
-              </p>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-                Explore Collections
-              </h2>
-            </div>
-            <Link
-              to="/products"
-              className="text-xs sm:text-sm font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1 shrink-0"
-            >
-              All Categories
-              <span aria-hidden="true">&rarr;</span>
-            </Link>
-          </div>
-
-          <div className="flex gap-3 overflow-x-auto pb-2 so-no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:overflow-visible sm:pb-0">
-            {visibleCategories.map((cat) => {
-              const initial = (cat.name || 'C').trim().charAt(0).toUpperCase()
-              return (
-                <Link
-                  key={cat._id}
-                  to={`/products?category=${encodeURIComponent(cat._id)}`}
-                  className="group min-w-[165px] sm:min-w-0 bg-white hover:bg-slate-900 border border-slate-200/90 hover:border-slate-900 rounded-2xl p-4 transition-all duration-200 flex items-center gap-3.5 shadow-sm hover:shadow-md"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 group-hover:from-white/15 group-hover:to-white/10 text-indigo-700 group-hover:text-white font-extrabold text-sm flex items-center justify-center shrink-0 transition-colors">
-                    {initial}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-slate-900 group-hover:text-white truncate transition-colors">
-                      {cat.name}
-                    </div>
-                    <div className="text-[11px] text-slate-500 group-hover:text-slate-300 truncate transition-colors">
-                      Shop collection
-                    </div>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Curated Products Showcase */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-600">
-              Curated Selection
-            </p>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-              Trending Products Right Now
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Fresh arrivals and customer favorites ready to ship across Odisha.
-            </p>
-          </div>
-          <Link
-            to="/products"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 shadow-sm transition-all"
-          >
-            View All Products
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 12h14M13 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </Link>
-        </div>
-
-        {loadingProducts ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 space-y-3 animate-pulse"
-              >
-                <div className="aspect-[4/3] rounded-xl bg-slate-100" />
-                <div className="h-3.5 bg-slate-100 rounded w-3/4" />
-                <div className="h-3 bg-slate-100 rounded w-1/2" />
-                <div className="h-9 bg-slate-100 rounded-xl w-full mt-2" />
-              </div>
-            ))}
-          </div>
-        ) : featuredProducts.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-            {featuredProducts.map((p, idx) => (
-              <ProductCard key={p._id} p={p} authed={!!user} index={idx} />
-            ))}
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 text-center">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">
-              Explore Our Full Product Catalogue
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
-              Browse all categories and verified local merchant listings inside the SmartOdisha
-              catalogue.
-            </p>
-            <Link
-              to="/products"
-              className="inline-flex items-center gap-2 mt-4 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
-            >
-              Browse Products
-            </Link>
-          </div>
-        )}
       </section>
 
       {/* Active Offers & Deals */}
