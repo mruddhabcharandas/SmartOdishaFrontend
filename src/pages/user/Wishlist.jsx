@@ -9,10 +9,13 @@ export default function Wishlist() {
   const { addToCart } = useCart()
 
   const displayItems = useMemo(() => {
-    return wishlist.map(item => {
-      const p = item.product || item
-      return p
-    })
+    return (Array.isArray(wishlist) ? wishlist : [])
+      .map(item => {
+        if (!item || typeof item !== 'object') return null
+        if ('product' in item) return item.product
+        return item
+      })
+      .filter(p => Boolean(p && typeof p === 'object' && (p._id || p.id) && p.name && p.isActive !== false))
   }, [wishlist])
 
   const getMinPrice = (product) => {

@@ -80,14 +80,14 @@ export default function Home() {
 
         .home-root {
           font-family: 'Inter', sans-serif;
-          background: linear-gradient(135deg, #d9e1ec 0%, #cdd9ee 50%, #dde2f5 100%);
-          color: #0f172a;
+          background: linear-gradient(180deg, #070b14 0%, #0b1120 45%, #0f172a 100%);
+          color: #f8fafc;
         }
 
 
         .top-ticker {
-          background: linear-gradient(90deg, #1e3a8a, #3730a3, #4f46e5);
-          color: #f8fafc;
+          background: linear-gradient(90deg, #070b14, #0f172a, #1e1b4b);
+          color: #e2e8f0;
           padding: 8px 20px;
           font-size: 12px;
           font-weight: 600;
@@ -96,21 +96,21 @@ export default function Home() {
           justify-content: space-between;
           gap: 12px;
           flex-wrap: wrap;
-          border-bottom: 1px solid rgba(255,255,255,0.12);
+          border-bottom: 1px solid rgba(255,255,255,0.08);
         }
         @media (max-width: 640px) {
           .top-ticker { justify-content: center; text-align: center; gap: 8px; }
         }
         .ticker-right { display: flex; gap: 12px; }
-        .ticker-link { color: white; text-decoration: none; font-weight: 700; transition: all 0.2s; padding: 5px 14px; border-radius: 100px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22); font-size:11px; letter-spacing: 0.08em; text-transform: uppercase; }
-        .ticker-link:hover { background: rgba(255,255,255,0.26); transform: translateY(-1px); }
+        .ticker-link { color: white; text-decoration: none; font-weight: 700; transition: all 0.2s; padding: 5px 14px; border-radius: 100px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); font-size:11px; letter-spacing: 0.08em; text-transform: uppercase; }
+        .ticker-link:hover { background: rgba(255,255,255,0.22); transform: translateY(-1px); }
 
         .hero {
           color: white;
           padding: 80px 20px 100px;
           position: relative;
           overflow: hidden;
-          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #312e81 100%);
+          background: linear-gradient(135deg, #070b14 0%, #0f172a 50%, #1e1b4b 100%);
         }
         .hero::before {
           content: '';
@@ -369,15 +369,15 @@ export default function Home() {
           .features { grid-template-columns: repeat(4, 1fr); gap: 16px; }
         }
         .feature-card {
-          background: white;
-          border: 1px solid rgba(199,210,254,0.8);
+          background: rgba(15,23,42,0.88);
+          border: 1px solid rgba(99,102,241,0.22);
           border-radius: 20px;
           padding: 24px 20px;
           display: flex;
           flex-direction: column;
           align-items: center;
           gap: 12px;
-          box-shadow: 0 10px 25px -5px rgba(226,232,240,0.6);
+          box-shadow: 0 12px 30px rgba(2,6,23,0.45);
           text-align: center;
           transition: all 0.3s ease;
           cursor: pointer;
@@ -390,34 +390,34 @@ export default function Home() {
         .feature-card:nth-child(3) { animation-delay: 0.2s; }
         .feature-card:nth-child(4) { animation-delay: 0.3s; }
         @keyframes fadeInUp { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform: translateY(0); } }
-        .feature-card::before { content: ''; position: absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg, transparent, rgba(79,70,229,0.35), transparent); opacity:0; transition: opacity 0.2s; }
+        .feature-card::before { content: ''; position: absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg, transparent, rgba(129,140,248,0.45), transparent); opacity:0; transition: opacity 0.2s; }
         .feature-card:hover {
           transform: translateY(-4px);
-          box-shadow: 0 16px 32px rgba(79,70,229,0.12);
-          border-color: rgba(99,102,241,0.35);
+          box-shadow: 0 18px 36px rgba(2,6,23,0.6);
+          border-color: rgba(129,140,248,0.45);
         }
         .feature-card:hover::before { opacity:1; }
         .feature-icon {
           width: 56px;
           height: 56px;
-          background: linear-gradient(135deg, #eff6ff, #eef2ff);
-          border: 1px solid #dbeafe;
+          background: rgba(79,70,229,0.16);
+          border: 1px solid rgba(129,140,248,0.28);
           border-radius: 16px;
           display: flex;
           align-items: center;
           justify-content: center;
           flex-shrink: 0;
         }
-        .feature-icon svg { width: 24px; height: 24px; color: #4f46e5; }
+        .feature-icon svg { width: 24px; height: 24px; color: #93c5fd; }
         .feature-text h4 {
           font-size: 14px;
           font-weight: 800;
-          color: #0f172a;
+          color: #f8fafc;
           margin: 0;
         }
         .feature-text p {
           font-size: 12px;
-          color: #64748b;
+          color: #94a3b8;
           margin: 4px 0 0 0;
           font-weight: 500;
         }
@@ -447,33 +447,33 @@ export default function Home() {
           font-weight: 800;
           text-transform: uppercase;
           letter-spacing: 0.16em;
-          color: #4f46e5;
+          color: #a5b4fc;
           display: flex;
           align-items: center;
           gap: 8px;
         }
-        .section-eyebrow::before { content: ''; width: 20px; height: 2px; background: rgba(79,70,229,0.35); border-radius: 2px; }
+        .section-eyebrow::before { content: ''; width: 20px; height: 2px; background: rgba(165,180,252,0.45); border-radius: 2px; }
         .section-title {
           font-family: 'Inter', sans-serif;
           font-size: clamp(24px, 3.6vw, 34px);
           font-weight: 900;
-          color: #0f172a;
+          color: #f8fafc;
           margin: 0;
           letter-spacing: -0.025em;
         }
         .section-subtitle {
           font-size: 13px;
-          color: #6b7280;
+          color: #94a3b8;
           margin: 0;
           font-weight: 500;
           max-width: 500px;
         }
         .section-btn {
           padding: 10px 20px;
-          background: white;
-          border: 1px solid rgba(79,70,229,0.15);
+          background: rgba(15,23,42,0.85);
+          border: 1px solid rgba(99,102,241,0.3);
           border-radius: 12px;
-          color: #4f46e5;
+          color: #c7d2fe;
           font-weight: 800;
           font-size: 11px;
           letter-spacing: 0.12em;
@@ -511,28 +511,28 @@ export default function Home() {
           .boutique-stores-grid { grid-template-columns: repeat(4, 1fr); gap: 28px; }
         }
         .boutique-store-card {
-          background: white;
-          border: 1px solid #e2e8f0;
+          background: #0f172a;
+          border: 1px solid rgba(148,163,184,0.16);
           border-radius: 20px;
           overflow: hidden;
           cursor: pointer;
           text-decoration: none;
-          color: #0f172a;
+          color: #f8fafc;
           transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+          box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
           display: flex;
           flex-direction: column;
           position: relative;
         }
         .boutique-store-card:hover {
           transform: translateY(-6px);
-          box-shadow: 0 16px 36px rgba(79, 70, 229, 0.12), 0 0 0 1px rgba(79, 70, 229, 0.25);
+          box-shadow: 0 18px 40px rgba(79, 70, 229, 0.25), 0 0 0 1px rgba(129, 140, 248, 0.4);
           border-color: transparent;
         }
         .boutique-store-banner {
           height: 76px;
           width: 100%;
-          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #312e81 100%);
+          background: linear-gradient(135deg, #070b14 0%, #0f172a 55%, #1e1b4b 100%);
           position: relative;
           display: flex;
           align-items: flex-start;
@@ -608,7 +608,7 @@ export default function Home() {
         .boutique-name {
           font-size: 16px;
           font-weight: 800;
-          color: #0f172a;
+          color: #f8fafc;
           margin-bottom: 6px;
           display: -webkit-box;
           -webkit-line-clamp: 1;
@@ -630,9 +630,9 @@ export default function Home() {
           gap: 4px;
           font-size: 11px;
           font-weight: 700;
-          color: #059669;
-          background: #ecfdf5;
-          border: 1px solid #a7f3d0;
+          color: #6ee7b7;
+          background: rgba(16, 185, 129, 0.14);
+          border: 1px solid rgba(52, 211, 153, 0.28);
           padding: 2.5px 8px;
           border-radius: 100px;
         }
@@ -642,15 +642,15 @@ export default function Home() {
           gap: 4px;
           font-size: 11px;
           font-weight: 600;
-          color: #475569;
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
+          color: #cbd5e1;
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.14);
           padding: 2.5px 8px;
           border-radius: 100px;
         }
         .boutique-desc {
           font-size: 12.5px;
-          color: #64748b;
+          color: #94a3b8;
           line-height: 1.5;
           margin-bottom: 16px;
           display: -webkit-box;
@@ -663,9 +663,9 @@ export default function Home() {
           width: 100%;
           padding: 10px 16px;
           border-radius: 12px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          color: #1e1b4b;
+          background: rgba(255,255,255,0.06);
+          border: 1px solid rgba(255,255,255,0.14);
+          color: #e2e8f0;
           font-size: 12px;
           font-weight: 700;
           display: flex;
@@ -772,13 +772,14 @@ export default function Home() {
           border-radius: 22px;
           overflow: hidden;
           aspect-ratio: 16/9;
-          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #312e81 100%);
-          box-shadow: 0 10px 28px rgba(30,58,138,0.18);
+          background: linear-gradient(135deg, #090d16 0%, #0f172a 55%, #1e1b4b 100%);
+          border: 1px solid rgba(99,102,241,0.24);
+          box-shadow: 0 12px 32px rgba(2,6,23,0.45);
           transition: all 0.3s ease;
         }
         .offer-card:hover {
           transform: translateY(-4px);
-          box-shadow: 0 16px 36px rgba(79,70,229,0.26);
+          box-shadow: 0 18px 40px rgba(79,70,229,0.28);
         }
         .offer-card::before {
           content: '';
@@ -852,7 +853,9 @@ export default function Home() {
         }
 
         .ticker {
-          background: linear-gradient(90deg, #1e3a8a, #3730a3, #4f46e5);
+          background: linear-gradient(90deg, #070b14, #0f172a, #1e1b4b);
+          border-top: 1px solid rgba(99,102,241,0.18);
+          border-bottom: 1px solid rgba(99,102,241,0.18);
           padding: 12px 0;
           overflow: hidden;
         }
@@ -887,7 +890,7 @@ export default function Home() {
         }
 
         .stats {
-          background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #312e81 100%);
+          background: linear-gradient(135deg, #070b14 0%, #0f172a 52%, #1e1b4b 100%);
           color: white;
           padding: 60px 20px;
           position: relative;
@@ -1227,11 +1230,11 @@ export default function Home() {
 
 
       {/* Footer */}
-      <footer className="bg-white border-t border-indigo-100 py-16">
+      <footer className="bg-slate-950 border-t border-slate-800/80 py-16 text-slate-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row gap-10 items-start lg:items-center justify-between mb-12 pb-10 border-b border-indigo-50">
+          <div className="flex flex-col lg:flex-row gap-10 items-start lg:items-center justify-between mb-12 pb-10 border-b border-slate-800/80">
             <div className="flex items-center gap-5">
-              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center overflow-hidden shadow-2xl shadow-indigo-900/10">
+              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center overflow-hidden shadow-2xl shadow-indigo-900/30">
                 <img
                   src="/logo.png"
                   alt="SmartOdisha"
@@ -1240,11 +1243,11 @@ export default function Home() {
               </div>
               <div className="flex flex-col">
                 <span className="text-2xl font-black tracking-tighter leading-none">
-                  <span className="text-indigo-700">SMART</span>
-                  <span className="text-blue-600">ODISHA</span>
+                  <span className="text-white">SMART</span>
+                  <span className="text-blue-400">ODISHA</span>
                 </span>
-                <span className="text-[11px] font-semibold text-gray-400 tracking-widest mt-1" style={{ 
-                  background: 'linear-gradient(90deg, #3b82f6, #6366f1, #8b5cf6, #3b82f6)', 
+                <span className="text-[11px] font-semibold text-slate-400 tracking-widest mt-1" style={{ 
+                  background: 'linear-gradient(90deg, #93c5fd, #a5b4fc, #d8b4fe, #93c5fd)', 
                   backgroundSize: '300% 100%', 
                   WebkitBackgroundClip: 'text', 
                   WebkitTextFillColor: 'transparent', 
@@ -1254,17 +1257,17 @@ export default function Home() {
             </div>
 
             <div className="flex flex-wrap gap-4 items-center">
-              <Link to="/business/login" className="px-6 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-xl text-white text-xs font-black uppercase tracking-widest hover:shadow-lg hover:scale-105 transition-all shadow-xl shadow-indigo-900/20">
+              <Link to="/business/login" className="px-6 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-xl text-white text-xs font-black uppercase tracking-widest hover:shadow-lg hover:scale-105 transition-all shadow-xl shadow-indigo-900/30">
                 Seller Login
               </Link>
-              <a href={`mailto:${supportEmail}`} className="flex items-center gap-2 text-gray-600 hover:text-indigo-600 transition-colors">
+              <a href={`mailto:${supportEmail}`} className="flex items-center gap-2 text-slate-300 hover:text-blue-400 transition-colors">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
                   <polyline points="22,6 12,13 2,6"/>
                 </svg>
                 <span className="text-sm font-semibold">Email Us</span>
               </a>
-              <a href={`https://wa.me/${whatsappNumber || CONFIG.SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-gray-600 hover:text-indigo-600 transition-colors">
+              <a href={`https://wa.me/${whatsappNumber || CONFIG.SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-slate-300 hover:text-emerald-400 transition-colors">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
                   <path d="M12 0C5.373 0 0 5.373 0 12c0 2.646.917 5.082 2.477 7.053L0 24l5.247-1.342C7.317 23.678 9.585 24 12 24c6.627 0 12-5.373 12-12 0-6.627-5.373-12-12-12z"/>
@@ -1276,54 +1279,54 @@ export default function Home() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 mb-10">
             <div>
-              <h4 className="text-[11px] font-black text-gray-900 uppercase tracking-widest mb-5">Quick Links</h4>
+              <h4 className="text-[11px] font-black text-white uppercase tracking-widest mb-5">Quick Links</h4>
               <div className="flex flex-col gap-3">
-                <Link to="/products" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Shop Products</Link>
-                <Link to="/about" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">About Us</Link>
-                <Link to="/orders" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Track Order</Link>
-                <Link to="/business/request" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Become a Seller</Link>
+                <Link to="/products" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Shop Products</Link>
+                <Link to="/about" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">About Us</Link>
+                <Link to="/orders" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Track Order</Link>
+                <Link to="/business/request" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Become a Seller</Link>
               </div>
             </div>
             
             <div>
-              <h4 className="text-[11px] font-black text-gray-900 uppercase tracking-widest mb-5">Support & Help</h4>
+              <h4 className="text-[11px] font-black text-white uppercase tracking-widest mb-5">Support & Help</h4>
               <div className="flex flex-col gap-3">
-                <a href={`mailto:${supportEmail}`} className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">
+                <a href={`mailto:${supportEmail}`} className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">
                   Customer Support
                 </a>
-                <a href={`https://wa.me/${whatsappNumber || CONFIG.SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">
+                <a href={`https://wa.me/${whatsappNumber || CONFIG.SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="text-slate-400 text-sm font-semibold hover:text-emerald-400 transition-colors">
                   WhatsApp Support (24/7)
                 </a>
-                <Link to="/orders" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Track Orders</Link>
-                <Link to="/wishlist" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">My Wishlist</Link>
+                <Link to="/orders" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Track Orders</Link>
+                <Link to="/wishlist" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">My Wishlist</Link>
               </div>
             </div>
 
             <div>
-              <h4 className="text-[11px] font-black text-gray-900 uppercase tracking-widest mb-5">Legal & Governance</h4>
+              <h4 className="text-[11px] font-black text-white uppercase tracking-widest mb-5">Legal & Governance</h4>
               <div className="flex flex-col gap-3">
-                <Link to="/leadership" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Leadership & Management</Link>
-                <Link to="/privacy-policy" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Privacy Policy</Link>
-                <Link to="/terms-of-service" className="text-gray-600 text-sm font-semibold hover:text-indigo-600 transition-colors">Terms of Service</Link>
+                <Link to="/leadership" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Leadership & Management</Link>
+                <Link to="/privacy-policy" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Privacy Policy</Link>
+                <Link to="/terms-of-service" className="text-slate-400 text-sm font-semibold hover:text-blue-400 transition-colors">Terms of Service</Link>
               </div>
             </div>
 
             <div>
-              <h4 className="text-[11px] font-black text-gray-900 uppercase tracking-widest mb-5">Follow Us</h4>
+              <h4 className="text-[11px] font-black text-white uppercase tracking-widest mb-5">Follow Us</h4>
               <div className="flex gap-4">
-                <a href="https://instagram.com/smartodisha.in?igsh=N3c3NnlhOGVmZXho" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-gray-600 hover:bg-indigo-100 hover:text-indigo-600 hover:border-indigo-200 transition-all">
+                <a href="https://instagram.com/smartodisha.in?igsh=N3c3NnlhOGVmZXho" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-300 hover:bg-indigo-600/20 hover:text-blue-400 hover:border-indigo-500/40 transition-all">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
                     <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
                     <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
                   </svg>
                 </a>
-                <a href="https://facebook.com/share/18EgsKKhie/" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-gray-600 hover:bg-indigo-100 hover:text-indigo-600 hover:border-indigo-200 transition-all">
+                <a href="https://facebook.com/share/18EgsKKhie/" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-300 hover:bg-indigo-600/20 hover:text-blue-400 hover:border-indigo-500/40 transition-all">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12.073c0 6.001 4.388 10.966 10.125 11.855v-8.383h-3.047v-3.472h3.047V9.413c0-3.007 1.789-4.668 4.533-4.668 1.31 0 2.686.238 2.686.238v2.953h-1.514c-1.488 0-1.952.925-1.952 1.874v2.256h3.321l-.531 3.472h-2.79v8.383c5.736-.889 10.125-5.854 10.125-11.855z"/>
                   </svg>
                 </a>
-                <a href="https://linkedin.com/in/Smart-Odisha-774a30415?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-gray-600 hover:bg-indigo-100 hover:text-indigo-600 hover:border-indigo-200 transition-all">
+                <a href="https://linkedin.com/in/Smart-Odisha-774a30415?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-300 hover:bg-indigo-600/20 hover:text-blue-400 hover:border-indigo-500/40 transition-all">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M20.447 20.452h-3.554V14.89c0-1.337-.026-3.057-1.86-3.057-1.864 0-2.151 1.453-2.151 2.963v5.647H9.322V9h3.414v1.561h.046c.477-.9 1.637-1.859 3.37-1.859 3.601 0 4.268 2.37 4.268 5.455v6.295zM5.337 7.433a2.06 2.06 0 0 1-2.063-2.065c0-1.141.92-2.064 2.063-2.064 1.142 0 2.064.923 2.064 2.064 0 1.142-.922 2.065-2.064 2.065zM7.105 20.452H3.568V9h3.537v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/>
                   </svg>
@@ -1332,7 +1335,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] font-semibold text-gray-500 uppercase tracking-widest pt-6 border-t border-indigo-50">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] font-semibold text-slate-500 uppercase tracking-widest pt-6 border-t border-slate-800/80">
             <span>© {new Date().getFullYear()} SmartOdisha. All rights reserved.</span>
             <span>Made with ❤️ in Odisha</span>
           </div>

@@ -5,19 +5,37 @@ import api from './api'
 
 const WishlistContext = createContext()
 
+const sanitizeWishlistItems = (items) => {
+  if (!Array.isArray(items)) return []
+  return items.filter((item) => {
+    if (!item || typeof item !== 'object') return false
+    if ('product' in item) {
+      return Boolean(item.product && typeof item.product === 'object' && (item.product._id || item.product.id) && item.product.name && item.product.isActive !== false)
+    }
+    return Boolean((item._id || item.id) && item.name && item.isActive !== false)
+  })
+}
+
+const readLocalWishlist = () => {
+  if (typeof window === 'undefined') return []
+  try {
+    const saved = localStorage.getItem('wishlist')
+    return sanitizeWishlistItems(saved ? JSON.parse(saved) : [])
+  } catch {
+    return []
+  }
+}
+
 export function WishlistProvider({ children }) {
   const { notify } = useToast()
   const { token, user } = useAuth()
-  const [wishlist, setWishlist] = useState(() => {
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('wishlist') : null
-    return saved ? JSON.parse(saved) : []
-  })
+  const [wishlist, setWishlist] = useState(readLocalWishlist)
   const [mode, setMode] = useState((token && user?.role === 'customer') ? 'server' : 'guest')
   const mergedRef = useRef(false)
 
   useEffect(() => {
     if (mode === 'guest') {
-      localStorage.setItem('wishlist', JSON.stringify(wishlist))
+      localStorage.setItem('wishlist', JSON.stringify(sanitizeWishlistItems(wishlist)))
     }
   }, [wishlist, mode])
 
@@ -26,8 +44,7 @@ export function WishlistProvider({ children }) {
       setMode('guest')
       mergedRef.current = false
       if (!token) {
-        const saved = localStorage.getItem('wishlist')
-        setWishlist(saved ? JSON.parse(saved) : [])
+        setWishlist(readLocalWishlist())
       }
       return
     }
@@ -36,21 +53,22 @@ export function WishlistProvider({ children }) {
 
     const syncServerWishlist = async () => {
       try {
-        const saved = !mergedRef.current ? localStorage.getItem('wishlist') : null
-        const localItems = saved ? JSON.parse(saved) : []
+        const localItems = !mergedRef.current ? readLocalWishlist() : []
 
         if (localItems.length) {
           for (const item of localItems) {
-            await api.post('/api/wishlist/add', {
-              productId: item._id || item.id
-            })
+            const pid = item._id || item.id
+            if (!pid) continue
+            try {
+              await api.post('/api/wishlist/add', { productId: pid })
+            } catch {}
           }
           localStorage.removeItem('wishlist')
           mergedRef.current = true
         }
 
         const { data } = await api.get('/api/wishlist')
-        setWishlist(data.items || [])
+        setWishlist(sanitizeWishlistItems(data?.items))
       } catch (e) {
         console.error('Failed to sync server wishlist', e)
       }
@@ -60,15 +78,17 @@ export function WishlistProvider({ children }) {
   }, [token, user])
 
   const addToWishlist = async (product) => {
-    const pid = product._id || product.id
+    const pid = product?._id || product?.id
+    if (!pid) return false
 
     if (mode === 'guest') {
       setWishlist(prev => {
-        const existing = prev.find(item => (item._id || item.id) === pid)
+        const clean = sanitizeWishlistItems(prev)
+        const existing = clean.find(item => (item._id || item.id) === pid)
         if (existing) {
-          return prev
+          return clean
         }
-        return [...prev, { ...product, _id: pid }]
+        return [...clean, { ...product, _id: pid }]
       })
       notify('Added to wishlist', 'success')
       return true
@@ -76,7 +96,7 @@ export function WishlistProvider({ children }) {
 
     try {
       const { data } = await api.post('/api/wishlist/add', { productId: pid })
-      setWishlist(data.wishlist?.items || [])
+      setWishlist(sanitizeWishlistItems(data?.wishlist?.items))
       notify('Added to wishlist', 'success')
       return true
     } catch (err) {
@@ -90,14 +110,14 @@ export function WishlistProvider({ children }) {
     const pid = productId
 
     if (mode === 'guest') {
-      setWishlist(prev => prev.filter(item => (item._id || item.id) !== pid))
+      setWishlist(prev => sanitizeWishlistItems(prev).filter(item => (item._id || item.id) !== pid))
       notify('Removed from wishlist', 'success')
       return
     }
 
     try {
       const { data } = await api.delete(`/api/wishlist/remove/${pid}`)
-      setWishlist(data.wishlist?.items || [])
+      setWishlist(sanitizeWishlistItems(data?.wishlist?.items))
       notify('Removed from wishlist', 'success')
     } catch (err) {
       console.error('removeFromWishlist error:', err)
@@ -107,7 +127,7 @@ export function WishlistProvider({ children }) {
 
   const isInWishlist = (productId) => {
     const pid = productId
-    return wishlist.some(item => (item._id || item.id || item.product?._id) === pid)
+    return wishlist.some(item => (item.product?._id || item.product?.id || item._id || item.id) === pid)
   }
 
   const wishlistCount = wishlist.length
