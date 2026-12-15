@@ -177,11 +177,12 @@ const formatOptionsForSave = (optionsList) => {
 }
 
 const buildCleanSku = (prefixStr, attrsObj) => {
-  const prefix = String(prefixStr || 'PRD').trim() || 'PRD'
+  const prefix = String(prefixStr || 'PRD').trim().toUpperCase() || 'PRD'
   const valuesPart = Object.values(attrsObj || {})
-    .map(val => {
+    .map((val, idx) => {
       const cleanLabel = formatColorDisplayName(val) || String(val)
-      return cleanLabel.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 6)
+      const token = cleanLabel.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 10)
+      return token || `OPT${idx + 1}`
     })
     .filter(Boolean)
     .join('-')
@@ -782,10 +783,14 @@ export default function BusinessVariants() {
 
   const handleAddSingleCombination = async (combo) => {
     try {
-      const price = Number(genPrice || product.originalStorePrice || product.price || 0)
-      const mrp = genMrp ? Number(genMrp) : undefined
-      const stock = Number(genStock || 10)
-      const weight = Number(genWeight || product.weight || 0)
+      const parsedPrice = Number(genPrice !== '' ? genPrice : (product.originalStorePrice ?? product.price ?? 0))
+      const price = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 0
+      const parsedMrp = genMrp !== '' ? Number(genMrp) : undefined
+      const mrp = Number.isFinite(parsedMrp) && parsedMrp > 0 ? parsedMrp : undefined
+      const parsedStock = Number(genStock !== '' ? genStock : 10)
+      const stock = Number.isFinite(parsedStock) && parsedStock >= 0 ? parsedStock : 0
+      const parsedWeight = Number(genWeight !== '' ? genWeight : (product.weight || 0))
+      const weight = Number.isFinite(parsedWeight) && parsedWeight >= 0 ? parsedWeight : 0
       const sku = getSkuForCombination(combo)
       const images = Array.isArray(product.images)
         ? product.images.map(i => (typeof i === 'string' ? { url: i } : i)).filter(i => i?.url)
@@ -802,12 +807,13 @@ export default function BusinessVariants() {
         height: Number(product.height || 0),
         images,
         sku,
+        autoResolveSku: true,
         isActive: true
       })
       notify(`Variant ${Object.values(combo).map(formatColorDisplayName).join(' / ')} added!`, 'success')
       loadProductDetail(product._id)
     } catch (err) {
-      notify(err.response?.data?.error || err.response?.data?.message || 'Failed to add variant', 'error')
+      notify(err.response?.data?.message || err.response?.data?.error || 'Failed to add variant', 'error')
     }
   }
 
@@ -815,10 +821,16 @@ export default function BusinessVariants() {
     if (!missingCombinations.length) return
     setIsGenerating(true)
     let created = 0
-    const price = Number(genPrice || product.originalStorePrice || product.price || 0)
-    const mrp = genMrp ? Number(genMrp) : undefined
-    const stock = Number(genStock || 10)
-    const weight = Number(genWeight || product.weight || 0)
+    let failed = 0
+    let firstError = ''
+    const parsedPrice = Number(genPrice !== '' ? genPrice : (product.originalStorePrice ?? product.price ?? 0))
+    const price = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 0
+    const parsedMrp = genMrp !== '' ? Number(genMrp) : undefined
+    const mrp = Number.isFinite(parsedMrp) && parsedMrp > 0 ? parsedMrp : undefined
+    const parsedStock = Number(genStock !== '' ? genStock : 10)
+    const stock = Number.isFinite(parsedStock) && parsedStock >= 0 ? parsedStock : 0
+    const parsedWeight = Number(genWeight !== '' ? genWeight : (product.weight || 0))
+    const weight = Number.isFinite(parsedWeight) && parsedWeight >= 0 ? parsedWeight : 0
     const images = Array.isArray(product.images)
       ? product.images.map(i => (typeof i === 'string' ? { url: i } : i)).filter(i => i?.url)
       : []
@@ -836,16 +848,29 @@ export default function BusinessVariants() {
           height: Number(product.height || 0),
           images,
           sku: getSkuForCombination(combo),
+          autoResolveSku: true,
           isActive: true
         })
         created++
       } catch (err) {
+        failed++
+        if (!firstError) {
+          firstError = err.response?.data?.message || err.response?.data?.error || 'Failed to create variant'
+        }
         console.error('Failed to create variant combination:', combo, err)
       }
     }
 
     setIsGenerating(false)
-    notify(`Successfully generated ${created} new variants!`, 'success')
+    if (created === 0) {
+      notify(firstError || 'No variants were created. Please check variant attributes and defaults.', 'error')
+      return
+    }
+    if (failed > 0) {
+      notify(`Created ${created} new variants (${failed} failed: ${firstError})`, 'info')
+    } else {
+      notify(`Successfully generated ${created} new variants!`, 'success')
+    }
     setActiveTab('list')
     loadProductDetail(product._id)
   }
@@ -1038,7 +1063,7 @@ export default function BusinessVariants() {
       try {
         const vAttrs = getAttrMap(v)
         const autoSku = getSkuForCombination(vAttrs)
-        await api.put(`/api/stores/products/${product._id}/variants/${v._id}`, { sku: autoSku })
+        await api.put(`/api/stores/products/${product._id}/variants/${v._id}`, { sku: autoSku, autoResolveSku: true })
         count++
       } catch {}
     }
@@ -1195,7 +1220,8 @@ export default function BusinessVariants() {
       const price = Number(newVariantData.price || product.originalStorePrice || product.price || 0)
       const mrp = newVariantData.mrp ? Number(newVariantData.mrp) : undefined
       const stock = Number(newVariantData.stock || 0)
-      const sku = newVariantData.sku.trim() || getSkuForCombination(attrsObj)
+      const manualSku = newVariantData.sku.trim()
+      const sku = manualSku || getSkuForCombination(attrsObj)
       const images = (newVariantData.images || []).map(url => ({ url }))
 
       await api.post(`/api/stores/products/${product._id}/variants`, {
@@ -1204,6 +1230,7 @@ export default function BusinessVariants() {
         mrp,
         stock,
         sku,
+        autoResolveSku: !manualSku,
         weight: Number(newVariantData.weight || product.weight || 0),
         length: Number(newVariantData.length || product.length || 0),
         width: Number(newVariantData.width || product.width || 0),

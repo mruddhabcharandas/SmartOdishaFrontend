@@ -54,9 +54,9 @@ export default function VariantManagerPanel({ product, apiPrefix, onChanged, onC
     const raw = (value || '').trim()
     if (!raw) return
     const current = [...(local.attributes || [])]
-    const idx = current.findIndex(a => a.startsWith(`${attrName}:`))
+    const idx = current.findIndex(a => a === attrName || a.startsWith(`${attrName}:`))
     if (idx === -1) return
-    const [, vals] = current[idx].split(':')
+    const [, vals] = current[idx].includes(':') ? current[idx].split(':') : [attrName, '']
     const existing = vals ? vals.split(',').filter(Boolean) : []
     const merged = [...new Set([...existing, ...raw.split(',').map(v => v.trim().toLowerCase()).filter(Boolean)])]
     current[idx] = `${attrName}:${merged.join(',')}`
@@ -107,12 +107,12 @@ export default function VariantManagerPanel({ product, apiPrefix, onChanged, onC
   }
 
   const getSku = (combo) => {
-    const nameCode = local.name.split(' ').filter(Boolean).map(p => p[0]).join('').substring(0, 4).toUpperCase() || 'PRD'
-    const vals = Object.values(combo).map(v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '')).join('-')
+    const nameCode = local.name.split(' ').filter(Boolean).map(p => p[0]).join('').replace(/[^A-Za-z0-9]/g, '').substring(0, 4).toUpperCase() || 'PRD'
+    const vals = Object.values(combo).map((v, idx) => String(v).toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 10) || `opt${idx + 1}`).join('-')
     return `${nameCode}-${vals.toUpperCase()}`
   }
 
-  const addCombination = async (combo) => {
+  const addCombination = async (combo, { silent = false, skipRefresh = false } = {}) => {
     try {
       const images = (local.images || []).map(i => (typeof i === 'string' ? { url: i } : i)).filter(i => i?.url)
       await api.post(`${apiPrefix}/${local._id}/variants`, {
@@ -123,12 +123,16 @@ export default function VariantManagerPanel({ product, apiPrefix, onChanged, onC
         weight: Number(local.weight || 0),
         images,
         sku: getSku(combo),
+        autoResolveSku: true,
         isActive: true
       })
-      notify('Variant created', 'success')
-      refresh()
+      if (!silent) notify('Variant created', 'success')
+      if (!skipRefresh) refresh()
+      return { ok: true }
     } catch (err) {
-      notify(err.response?.data?.error || 'Failed to create variant', 'error')
+      const msg = err.response?.data?.message || err.response?.data?.error || 'Failed to create variant'
+      if (!silent) notify(msg, 'error')
+      return { ok: false, error: msg }
     }
   }
 
@@ -137,13 +141,22 @@ export default function VariantManagerPanel({ product, apiPrefix, onChanged, onC
     if (!missing.length) return notify('No new combinations', 'error')
     if (!window.confirm(`Create ${missing.length} variant(s)?`)) return
     let ok = 0
+    let failed = 0
+    let firstError = ''
     for (const combo of missing) {
-      try {
-        await addCombination(combo)
+      const res = await addCombination(combo, { silent: true, skipRefresh: true })
+      if (res.ok) {
         ok++
-      } catch {}
+      } else {
+        failed++
+        if (!firstError) firstError = res.error
+      }
     }
-    notify(`Created ${ok} variants`, 'success')
+    if (ok === 0) {
+      notify(firstError || 'Failed to create variants', 'error')
+      return
+    }
+    notify(failed > 0 ? `Created ${ok} variants (${failed} failed: ${firstError})` : `Created ${ok} variants`, failed > 0 ? 'info' : 'success')
     refresh()
   }
 
