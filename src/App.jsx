@@ -56,10 +56,16 @@ import BusinessWallet from './pages/business/BusinessWallet.jsx'
 import BusinessOrders from './pages/business/Orders.jsx'
 import BusinessProtectedRoute from './components/BusinessProtectedRoute.jsx'
 import BusinessLayout from './components/BusinessLayout.jsx'
+import MobileAppBridge from './components/MobileAppBridge.jsx'
 
 export default function App() {
+  const isSellerApp = import.meta.env.VITE_APP_TARGET === 'seller'
+  const hasStoreToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('storeToken'))
+
   return (
-    <Routes>
+    <>
+      <MobileAppBridge />
+      <Routes>
       <Route path="/admin/login" element={<Login />} />
       <Route
         path="/admin"
@@ -114,7 +120,7 @@ export default function App() {
         <Route path="profile" element={<BusinessProfile />} />
       </Route>
 
-      <Route path="/" element={<UserLayout />}>
+      <Route path="/" element={isSellerApp ? <Navigate to={hasStoreToken ? "/business/dashboard" : "/business/login"} replace /> : <UserLayout />}>
         <Route index element={<Home />} />
         <Route path="about" element={<About />} />
         <Route path="products" element={<Catalogue />} />
@@ -128,7 +134,7 @@ export default function App() {
             <Partner />
           </PartnerProtectedRoute>
         } />
-        <Route path="login" element={<UserLogin />} />
+        <Route path="login" element={isSellerApp ? <Navigate to="/business/login" replace /> : <UserLogin />} />
         <Route path="signup" element={<UserSignup />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />
@@ -144,7 +150,8 @@ export default function App() {
         <Route path="leadership" element={<Leadership />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/" />} />
+      <Route path="*" element={<Navigate to={isSellerApp ? "/business/login" : "/"} />} />
     </Routes>
+    </>
   )
 }

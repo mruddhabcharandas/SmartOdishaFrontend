@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import api from './api'
+import { registerDevicePushToken, unregisterDevicePushToken } from './mobileBridge'
 
 const AuthContext = createContext(null)
 
@@ -28,6 +29,7 @@ export function AuthProvider({ children }) {
     if (nextUser) {
       setUser(nextUser)
       localStorage.setItem('user', JSON.stringify(nextUser))
+      if (nextToken) registerDevicePushToken()
     } else {
       setUser(null)
       localStorage.removeItem('user')
@@ -35,6 +37,7 @@ export function AuthProvider({ children }) {
   }
 
   const logout = () => {
+    unregisterDevicePushToken(token)
     setAuth(null, null)
   }
 

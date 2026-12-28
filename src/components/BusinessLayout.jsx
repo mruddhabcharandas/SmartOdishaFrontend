@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom'
 import { CONFIG } from '../shared/lib/config.js'
+import NotificationBell from './NotificationBell'
+import { unregisterDevicePushToken } from '../lib/mobileBridge'
 
 const NavIcon = ({ name, className = 'w-4 h-4' }) => {
   switch (name) {
@@ -71,7 +73,8 @@ export default function BusinessLayout() {
   
   const storeName = localStorage.getItem('storeName') || 'Partner Store'
 
-  const logout = () => {
+  const logout = async () => {
+    await unregisterDevicePushToken(localStorage.getItem('storeToken') || '')
     localStorage.removeItem('storeToken')
     localStorage.removeItem('storeName')
     navigate('/business/login')
@@ -135,6 +138,7 @@ export default function BusinessLayout() {
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell portal="seller" dark />
             <Link
               to="/"
               target="_blank"

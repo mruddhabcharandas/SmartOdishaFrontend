@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import PasswordInput from '../../components/PasswordInput'
+import { registerDevicePushToken } from '../../lib/mobileBridge'
 
 export default function BusinessLogin() {
   const [email, setEmail] = useState('')
@@ -24,6 +25,7 @@ export default function BusinessLogin() {
       const { data } = await api.post('/api/stores/login', { email, password })
       localStorage.setItem('storeToken', data.token)
       localStorage.setItem('storeName', data.name)
+      registerDevicePushToken()
       navigate('/business/dashboard', { replace: true })
     } catch (err) {
       setError(err?.response?.data?.error || 'Login failed')

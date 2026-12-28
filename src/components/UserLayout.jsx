@@ -5,6 +5,8 @@ import { useWishlist } from '../lib/WishlistContext'
 import { useAuth } from '../lib/AuthContext'
 import { CONFIG } from '../shared/lib/config.js'
 import { getImageUrl } from '../lib/cloudinary'
+import NotificationBell from './NotificationBell'
+import { unregisterDevicePushToken } from '../lib/mobileBridge'
 
 function classNames(...classes) {
   return classes.filter(Boolean).join(' ')
@@ -31,7 +33,8 @@ export default function UserLayout() {
     { to: user ? '/profile' : '/login', state: user ? undefined : { from: location.pathname + location.search }, l: 'Profile', i: (<path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />) }
   ]
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await unregisterDevicePushToken(localStorage.getItem('token') || '')
     logout()
     window.location.reload()
   }
@@ -81,8 +84,9 @@ export default function UserLayout() {
               </Link>
             </div>
 
-            {/* Right Section: Auth, Wishlist, Cart */}
+            {/* Right Section: Auth, Notifications, Wishlist, Cart */}
             <div className="flex items-center gap-2">
+              {user && <NotificationBell portal="user" />}
               {/* Login/Sign Up or User Profile */}
               <div className="hidden sm:flex items-center gap-3">
                 {user ? (
