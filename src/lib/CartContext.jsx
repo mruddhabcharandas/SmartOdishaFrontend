@@ -74,7 +74,8 @@ export function CartProvider({ children }) {
     syncServerCart()
   }, [token, user])
 
-  const addToCart = async (product, variant, requestedQuantity) => {
+  const addToCart = async (product, variant, requestedQuantity, options = {}) => {
+    const { silent = false } = options || {}
     console.log('=== CartContext.addToCart called ===')
     console.log('product:', product)
     console.log('variant:', variant)
@@ -111,6 +112,7 @@ export function CartProvider({ children }) {
         const attributes = variant?.attributes
         return [...prev, { ...product, _id: pid, variantSku: vsku, attributes, price, mrp, image, quantity: addQty, stock: available, minOrderQty: minQty, weight: product.weight }]
       })
+      if (success && !silent) notify('Added to cart', 'success')
       return success
     }
 

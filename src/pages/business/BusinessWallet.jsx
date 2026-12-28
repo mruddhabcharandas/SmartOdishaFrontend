@@ -123,7 +123,7 @@ export default function BusinessWallet() {
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 14 14"></polyline>
             </svg>
-            Delivered orders awaiting Admin bank transfer.
+            Delivered orders awaiting bank settlement transfer.
           </p>
         </div>
 
@@ -177,7 +177,7 @@ export default function BusinessWallet() {
           <div>
             <div className="text-sm font-black text-white">How Payouts Work</div>
             <p className="text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed">
-              When an order is successfully <span className="text-emerald-300 font-semibold">Delivered</span>, your seller price is immediately credited to Pending Balance. Cancelled or returned orders are excluded (₹0 earnings). Admin releases payments directly into your registered Bank/UPI account.
+              When an order is successfully <span className="text-emerald-300 font-semibold">Delivered</span>, your seller price is immediately credited to Pending Balance. Cancelled or returned orders are excluded (₹0 earnings). Settlements are released directly into your registered Bank/UPI account.
             </p>
           </div>
         </div>

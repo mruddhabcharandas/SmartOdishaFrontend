@@ -32,14 +32,53 @@ export default function Products() {
   const [showAddProduct, setShowAddProduct] = useState(false)
 
   const [loading, setLoading] = useState(false)
+  const [approvalFilter, setApprovalFilter] = useState('ALL')
+  const [pendingCount, setPendingCount] = useState(0)
+  const [rejectModalProduct, setRejectModalProduct] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [reviewingId, setReviewingId] = useState('')
+
   const load = async (p=1) => {
     setLoading(true)
     try {
-      const { data } = await api.get('/api/products', { params: { page:p, limit, q } })
-      setItems(data.items); setTotal(data.total); setPage(p)
+      const { data } = await api.get('/api/products', { params: { page:p, limit, q, approvalStatus: approvalFilter } })
+      setItems(data.items || []); setTotal(data.total || 0); setPage(p)
+      if (typeof data.pendingCount === 'number') setPendingCount(data.pendingCount)
     } finally { setLoading(false) }
   }
-  useEffect(()=>{ load(1) }, [q])
+  useEffect(()=>{ load(1) }, [q, approvalFilter])
+
+  const approveListing = async (p) => {
+    setReviewingId(p._id)
+    try {
+      await api.patch(`/api/admin/products/${p._id}/approve`)
+      notify(`"${p.name}" approved and published to user catalog`, 'success')
+      if (viewing?._id === p._id) setViewing(null)
+      load(page)
+    } catch (err) {
+      notify(err?.response?.data?.error || 'Failed to approve product', 'error')
+    } finally {
+      setReviewingId('')
+    }
+  }
+
+  const submitRejectListing = async (e) => {
+    e.preventDefault()
+    if (!rejectModalProduct) return
+    setReviewingId(rejectModalProduct._id)
+    try {
+      await api.patch(`/api/admin/products/${rejectModalProduct._id}/reject`, { reason: rejectReason })
+      notify(`"${rejectModalProduct.name}" rejected`, 'success')
+      if (viewing?._id === rejectModalProduct._id) setViewing(null)
+      setRejectModalProduct(null)
+      setRejectReason('')
+      load(page)
+    } catch (err) {
+      notify(err?.response?.data?.error || 'Failed to reject product', 'error')
+    } finally {
+      setReviewingId('')
+    }
+  }
 
   useEffect(() => {
     api.get('/api/brands', { params: { active: true } }).then(({ data }) => setBrands(data || [])).catch(() => {})
@@ -242,8 +281,33 @@ export default function Products() {
 
         <div className="flex flex-col gap-6">
           <div className={`space-y-4 flex flex-col min-h-[320px] ${showAddProduct ? 'max-h-[min(48vh,480px)]' : 'max-h-[min(78vh,820px)]'}`}>
-            <div className="flex items-center justify-between px-2">
-              <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-gray-400">Live Inventory ({total})</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-gray-400 mr-2">Catalogue ({total})</h3>
+                {[
+                  { id: 'ALL', label: 'All' },
+                  { id: 'PENDING', label: `Pending Review${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
+                  { id: 'APPROVED', label: 'Approved' },
+                  { id: 'REJECTED', label: 'Rejected' }
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setApprovalFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all border ${
+                      approvalFilter === tab.id
+                        ? tab.id === 'PENDING'
+                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                          : 'bg-gray-900 text-white border-gray-900 shadow-sm'
+                        : tab.id === 'PENDING' && pendingCount > 0
+                          ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
               <div className="flex gap-2">
                 <span className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-100 uppercase">â— In Stock</span>
                 <span className="flex items-center gap-1.5 text-[10px] font-black text-red-600 bg-red-50 px-2 py-1 rounded-lg border border-red-100 uppercase">â— Low Stock</span>
@@ -277,9 +341,27 @@ export default function Products() {
                                 <div className="font-bold text-gray-900 truncate max-w-[240px] text-sm">
                                   {p.name}
                                 </div>
-                                <div className="flex items-center gap-2 mt-0.5">
+                                <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                   <span className="text-[9px] text-blue-600 font-bold uppercase">{p.brand?.name || 'Unbranded'}</span>
                                   <span className="text-[9px] text-gray-400 font-medium">{p.category?.name || 'General'}</span>
+                                  {p.store?.name && (
+                                    <span className="px-1.5 py-0.5 bg-slate-100 text-slate-700 text-[9px] font-bold rounded border border-slate-200">
+                                      Seller: {p.store.name}
+                                    </span>
+                                  )}
+                                  {(p.approvalStatus === 'PENDING' || (p.isVerified === false && p.approvalStatus !== 'REJECTED')) ? (
+                                    <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 text-[8px] font-black rounded uppercase border border-amber-200">
+                                      Pending Review
+                                    </span>
+                                  ) : p.approvalStatus === 'REJECTED' ? (
+                                    <span className="px-1.5 py-0.5 bg-rose-50 text-rose-700 text-[8px] font-black rounded uppercase border border-rose-200" title={p.rejectionReason || ''}>
+                                      Rejected
+                                    </span>
+                                  ) : (
+                                    <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-[8px] font-black rounded uppercase border border-emerald-200">
+                                      Live
+                                    </span>
+                                  )}
                                   {p.variants?.length > 0 && (
                                     <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 text-[8px] font-black rounded uppercase border border-blue-100">
                                       {p.variants.length} Variants
@@ -310,6 +392,27 @@ export default function Products() {
                             </div>
                           </td>
                           <td className="px-6 py-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {(p.approvalStatus === 'PENDING' || p.approvalStatus === 'REJECTED' || p.isVerified === false) && (
+                                <button
+                                  type="button"
+                                  disabled={reviewingId === p._id}
+                                  onClick={(e) => { e.stopPropagation(); approveListing(p); }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider shadow-xs disabled:opacity-50"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {p.approvalStatus !== 'REJECTED' && (
+                                <button
+                                  type="button"
+                                  disabled={reviewingId === p._id}
+                                  onClick={(e) => { e.stopPropagation(); setRejectModalProduct(p); setRejectReason(p.rejectionReason || ''); }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-black uppercase tracking-wider disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              )}
                             <div className="relative inline-block">
                               <button 
                                 onClick={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === p._id ? null : p._id); }}
@@ -361,6 +464,7 @@ export default function Products() {
                                   </div>
                                 </>
                               )}
+                            </div>
                             </div>
                           </td>
                         </tr>
@@ -762,6 +866,39 @@ export default function Products() {
         onCancel={() => setToDelete(null)}
       />
 
+      {rejectModalProduct && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4" onClick={() => setRejectModalProduct(null)}>
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-rose-700">Reject Product Listing</h3>
+                <p className="text-xs text-gray-500 mt-0.5 truncate max-w-xs">{rejectModalProduct.name}</p>
+              </div>
+              <button type="button" onClick={() => setRejectModalProduct(null)} className="text-gray-400 hover:text-gray-700 font-bold text-lg">×</button>
+            </div>
+            <form onSubmit={submitRejectListing} className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1.5">Feedback / Reason</label>
+                <textarea
+                  rows="3"
+                  required
+                  value={rejectReason}
+                  onChange={e => setRejectReason(e.target.value)}
+                  placeholder="Specify what needs to be updated (e.g. image clarity, description, pricing)..."
+                  className="w-full rounded-xl border border-gray-200 p-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <button type="button" onClick={() => setRejectModalProduct(null)} className="px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200">Cancel</button>
+                <button type="submit" disabled={reviewingId === rejectModalProduct._id} className="px-5 py-2 rounded-xl text-xs font-black uppercase bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50">
+                  {reviewingId === rejectModalProduct._id ? 'Saving…' : 'Confirm Reject'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {viewing && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 sm:p-8 backdrop-blur-md animate-in fade-in duration-300 overflow-y-auto">
           <div className="bg-white border border-gray-100 rounded-[2rem] p-6 md:p-10 w-full max-w-4xl shadow-2xl space-y-8 animate-in zoom-in-95 duration-300 my-auto relative">
@@ -771,6 +908,22 @@ export default function Products() {
                 <p className="text-[10px] text-blue-600 font-black uppercase tracking-[0.2em]">Product Details</p>
               </div>
               <div className="flex items-center gap-3">
+                {(viewing.approvalStatus === 'PENDING' || viewing.approvalStatus === 'REJECTED' || viewing.isVerified === false) && (
+                  <button
+                    type="button"
+                    disabled={reviewingId === viewing._id}
+                    onClick={() => approveListing(viewing)}
+                    className="px-5 py-2 bg-emerald-600 text-white text-[10px] font-black uppercase rounded-xl hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 disabled:opacity-50"
+                  >Approve Listing</button>
+                )}
+                {viewing.approvalStatus !== 'REJECTED' && (
+                  <button
+                    type="button"
+                    disabled={reviewingId === viewing._id}
+                    onClick={() => { setRejectModalProduct(viewing); setRejectReason(viewing.rejectionReason || ''); }}
+                    className="px-5 py-2 bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-black uppercase rounded-xl hover:bg-rose-100 transition-all disabled:opacity-50"
+                  >Reject</button>
+                )}
                 <button 
                   onClick={() => { const p = viewing; setViewing(null); openEdit(p); }} 
                   className="px-6 py-2 bg-blue-600 text-white text-[10px] font-black uppercase rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"

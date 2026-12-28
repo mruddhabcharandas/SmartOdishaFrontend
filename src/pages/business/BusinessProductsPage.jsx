@@ -515,7 +515,7 @@ export default function BusinessProductsPage() {
     }
   }, [form.categoryId, editing?.categoryId])
 
-  const [stockFilter, setStockFilter] = useState('ALL') // 'ALL', 'IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'
+  const [stockFilter, setStockFilter] = useState('ALL') // 'ALL', 'IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'UNDER_REVIEW', 'NEEDS_REVISION'
 
   const filtered = items.filter(p => {
     const matchesQuery = p.name?.toLowerCase().includes(q.toLowerCase()) ||
@@ -526,6 +526,8 @@ export default function BusinessProductsPage() {
     if (stockFilter === 'IN_STOCK') return stock > 10
     if (stockFilter === 'LOW_STOCK') return stock > 0 && stock <= 10
     if (stockFilter === 'OUT_OF_STOCK') return stock <= 0
+    if (stockFilter === 'UNDER_REVIEW') return p.approvalStatus === 'PENDING' || (p.isVerified === false && p.approvalStatus !== 'REJECTED')
+    if (stockFilter === 'NEEDS_REVISION') return p.approvalStatus === 'REJECTED'
     return true
   })
 
@@ -572,7 +574,7 @@ export default function BusinessProductsPage() {
       setForm(emptyForm)
       setShowAdd(false)
       load()
-      notify('Product added successfully', 'success')
+      notify('Product submitted for catalog review. It will go live once verified.', 'success')
     } catch (err) {
       notify(err.response?.data?.message || err.response?.data?.error || 'Failed to add product', 'error')
     }
@@ -727,10 +729,12 @@ export default function BusinessProductsPage() {
           )}
         </div>
 
-        {/* Stock Filter Pills */}
+        {/* Stock & Review Filter Pills */}
         <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 overflow-x-auto">
           {[
             { id: 'ALL', label: 'All Listings' },
+            { id: 'UNDER_REVIEW', label: 'Under Review' },
+            { id: 'NEEDS_REVISION', label: 'Needs Revision' },
             { id: 'IN_STOCK', label: 'In Stock' },
             { id: 'LOW_STOCK', label: 'Low Stock' },
             { id: 'OUT_OF_STOCK', label: 'Out of Stock' }
@@ -785,10 +789,23 @@ export default function BusinessProductsPage() {
                         </div>
                         <div className="min-w-0">
                           <div className="font-extrabold text-slate-900 text-xs truncate max-w-xs">{p.name}</div>
-                          <div className="flex items-center gap-2 mt-1">
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
                             {p.category?.name && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">
                                 {p.category.name}
+                              </span>
+                            )}
+                            {(p.approvalStatus === 'PENDING' || (p.isVerified === false && p.approvalStatus !== 'REJECTED')) ? (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                ⏳ Under Review
+                              </span>
+                            ) : p.approvalStatus === 'REJECTED' ? (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-rose-50 text-rose-700 border border-rose-200" title={p.rejectionReason || ''}>
+                                Needs Revision{p.rejectionReason ? `: ${p.rejectionReason}` : ''}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Live in Store
                               </span>
                             )}
                             <Link
@@ -917,7 +934,20 @@ export default function BusinessProductsPage() {
                       {stock <= 0 ? 'Out of Stock' : `${stock} left`}
                     </span>
                   </div>
-                  <div className="mt-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {(p.approvalStatus === 'PENDING' || (p.isVerified === false && p.approvalStatus !== 'REJECTED')) ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        ⏳ Under Review
+                      </span>
+                    ) : p.approvalStatus === 'REJECTED' ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        Needs Revision
+                      </span>
+                    ) : (
+                      <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Live
+                      </span>
+                    )}
                     <Link
                       to={`/business/variants?productId=${p._id}`}
                       className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-indigo-50 text-indigo-700 inline-flex items-center gap-1"

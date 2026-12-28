@@ -19,6 +19,30 @@ const INDIAN_STATES = [
   'Puducherry'
 ]
 
+const STATE_ALIASES = {
+  orissa: 'Odisha',
+  pondicherry: 'Puducherry',
+  'nct of delhi': 'Delhi',
+  'new delhi': 'Delhi',
+  delhi: 'Delhi',
+  'andaman & nicobar islands': 'Andaman and Nicobar Islands',
+  'andaman and nicobar': 'Andaman and Nicobar Islands',
+  'dadra & nagar haveli': 'Dadra and Nagar Haveli',
+  'daman & diu': 'Daman and Diu',
+  'jammu & kashmir': 'Jammu and Kashmir'
+}
+
+const normalizeIndianState = (raw) => {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  const lower = s.toLowerCase().replace(/\s+/g, ' ')
+  if (STATE_ALIASES[lower]) return STATE_ALIASES[lower]
+  const exact = INDIAN_STATES.find(st => st.toLowerCase() === lower)
+  if (exact) return exact
+  const loose = INDIAN_STATES.find(st => st.toLowerCase().replace(/&/g, 'and') === lower.replace(/&/g, 'and'))
+  return loose || s
+}
+
 export default function Enquiry() {
   const { notify } = useToast()
   const navigate = useNavigate()
@@ -363,29 +387,55 @@ export default function Enquiry() {
   const handleEditAddress = (address) => {
     setEditingAddress(address)
     setAddressForm({
-      fullName: address.fullName,
-      phone: address.phone,
-      addressLine1: address.addressLine1,
+      fullName: address.fullName || '',
+      phone: address.phone || '',
+      addressLine1: address.addressLine1 || '',
       addressLine2: address.addressLine2 || '',
-      city: address.city,
-      district: address.district,
-      state: address.state,
-      pincode: address.pincode,
-      isDefault: address.isDefault
+      city: address.city || '',
+      district: address.district || '',
+      state: normalizeIndianState(address.state),
+      pincode: address.pincode || '',
+      isDefault: Boolean(address.isDefault)
     })
     setShowAddressModal(true)
   }
   const handleSaveAddress = async (e) => {
     e.preventDefault()
+    const cleanPhone = String(addressForm.phone || '').replace(/\D/g, '')
+    const cleanPincode = String(addressForm.pincode || '').replace(/\D/g, '')
+    if (!String(addressForm.fullName || '').trim()) { notify('Full name is required', 'error'); return }
+    if (cleanPhone.length !== 10) { notify('Phone number must be 10 digits', 'error'); return }
+    if (!String(addressForm.addressLine1 || '').trim()) { notify('Address Line 1 is required', 'error'); return }
+    if (!String(addressForm.city || '').trim()) { notify('City is required', 'error'); return }
+    if (!String(addressForm.district || '').trim()) { notify('District is required', 'error'); return }
+    if (!String(addressForm.state || '').trim()) { notify('Please select a state', 'error'); return }
+    if (cleanPincode.length !== 6) { notify('Pincode must be 6 digits', 'error'); return }
+
+    const payload = {
+      ...addressForm,
+      fullName: String(addressForm.fullName).trim(),
+      phone: cleanPhone,
+      addressLine1: String(addressForm.addressLine1).trim(),
+      addressLine2: String(addressForm.addressLine2 || '').trim(),
+      city: String(addressForm.city).trim(),
+      district: String(addressForm.district).trim(),
+      state: normalizeIndianState(addressForm.state),
+      pincode: cleanPincode
+    }
+
     try {
+      let savedAddr = null
       if (editingAddress) {
-        await api.put(`/api/user/addresses/${editingAddress._id}`, addressForm)
+        const { data } = await api.put(`/api/user/addresses/${editingAddress._id}`, payload)
+        savedAddr = data
         notify('Address updated successfully!', 'success')
       } else {
-        await api.post('/api/user/addresses', addressForm)
+        const { data } = await api.post('/api/user/addresses', payload)
+        savedAddr = data
         notify('Address added successfully!', 'success')
       }
       await loadAddresses()
+      if (savedAddr?._id) setSelectedAddress(savedAddr)
       await refreshProfile()
       setShowAddressModal(false)
     } catch (err) {
@@ -429,23 +479,29 @@ export default function Enquiry() {
       setAddressForm(prev => ({ ...prev, [name]: cleaned }))
     } else if (name === 'pincode') {
       const cleaned = value.replace(/\D/g, '').slice(0, 6)
-      
+      setAddressForm(prev => ({ ...prev, pincode: cleaned }))
+
       if (cleaned.length === 6) {
         setPincodeLoading(true)
         try {
           const response = await fetch(`https://api.postalpincode.in/pincode/${cleaned}`)
           const data = await response.json()
-          
+
           if (data[0]?.Status === 'Success' && data[0]?.PostOffice?.length > 0) {
             const postOffice = data[0].PostOffice[0]
+            const resolvedState = normalizeIndianState(postOffice.State)
+            const resolvedCity = (postOffice.Block && postOffice.Block !== 'NA')
+              ? postOffice.Block
+              : (postOffice.Taluk && postOffice.Taluk !== 'NA')
+                ? postOffice.Taluk
+                : (postOffice.District || '')
             setAddressForm(prev => ({
               ...prev,
               pincode: cleaned,
-              district: postOffice.District,
-              state: postOffice.State
+              city: prev.city || resolvedCity,
+              district: postOffice.District || prev.district,
+              state: resolvedState
             }))
-            setPincodeLoading(false)
-            return
           } else {
             notify('Invalid pincode', 'error')
           }
@@ -455,8 +511,6 @@ export default function Enquiry() {
           setPincodeLoading(false)
         }
       }
-      
-      setAddressForm(prev => ({ ...prev, [name]: cleaned }))
     } else {
       setAddressForm(prev => ({
         ...prev,
@@ -1671,57 +1725,59 @@ export default function Enquiry() {
           <div className="ct-modal" onClick={(e) => e.stopPropagation()}>
             <div className="ct-modal-header">
               <div className="ct-modal-title">{editingAddress ? 'Edit Address' : 'Add New Address'}</div>
-              <button className="ct-modal-close" onClick={() => setShowAddressModal(false)}>✕</button>
+              <button type="button" className="ct-modal-close" onClick={() => setShowAddressModal(false)}>✕</button>
             </div>
-            <form onSubmit={handleSaveAddress} className="ct-modal-body">
-              <div className="ct-form-group">
-                <label className="ct-form-label">Full Name</label>
-                <input type="text" className="ct-form-input" value={addressForm.fullName} onChange={handleAddressInputChange} name="fullName" required placeholder="John Doe" />
-              </div>
-              <div className="ct-form-group">
-                <label className="ct-form-label">Phone Number</label>
-                <input type="tel" className="ct-form-input" value={addressForm.phone} onChange={handleAddressInputChange} name="phone" required placeholder="10-digit phone number" maxLength={10} />
-              </div>
-              <div className="ct-form-group">
-                <label className="ct-form-label">Address Line 1</label>
-                <input type="text" className="ct-form-input" value={addressForm.addressLine1} onChange={handleAddressInputChange} name="addressLine1" required placeholder="House No, Street, Area" />
-              </div>
-              <div className="ct-form-group">
-                <label className="ct-form-label">Address Line 2 (Optional)</label>
-                <input type="text" className="ct-form-input" value={addressForm.addressLine2} onChange={handleAddressInputChange} name="addressLine2" placeholder="Landmark, Colony, etc." />
-              </div>
-              <div className="ct-form-row">
+            <form onSubmit={handleSaveAddress}>
+              <div className="ct-modal-body">
                 <div className="ct-form-group">
-                  <label className="ct-form-label">City</label>
-                  <input type="text" className="ct-form-input" value={addressForm.city} onChange={handleAddressInputChange} name="city" required placeholder="City" />
+                  <label className="ct-form-label">Full Name</label>
+                  <input type="text" className="ct-form-input" value={addressForm.fullName} onChange={handleAddressInputChange} name="fullName" required placeholder="John Doe" />
                 </div>
                 <div className="ct-form-group">
-                  <label className="ct-form-label">District</label>
-                  <input type="text" className="ct-form-input" value={addressForm.district} onChange={handleAddressInputChange} name="district" required placeholder="District" />
-                </div>
-              </div>
-              <div className="ct-form-row">
-                <div className="ct-form-group">
-                  <label className="ct-form-label">State</label>
-                  <select className="ct-form-input" value={addressForm.state} onChange={handleAddressInputChange} name="state" required>
-                    <option value="">Select State</option>
-                    {INDIAN_STATES.map(state => <option key={state} value={state}>{state}</option>)}
-                  </select>
+                  <label className="ct-form-label">Phone Number</label>
+                  <input type="tel" className="ct-form-input" value={addressForm.phone} onChange={handleAddressInputChange} name="phone" required placeholder="10-digit phone number" maxLength={10} />
                 </div>
                 <div className="ct-form-group">
-                  <label className="ct-form-label">Pincode</label>
-                  <input type="text" className="ct-form-input" value={addressForm.pincode} onChange={handleAddressInputChange} name="pincode" required placeholder="6-digit pincode" maxLength={6} />
+                  <label className="ct-form-label">Address Line 1</label>
+                  <input type="text" className="ct-form-input" value={addressForm.addressLine1} onChange={handleAddressInputChange} name="addressLine1" required placeholder="House No, Street, Area" />
+                </div>
+                <div className="ct-form-group">
+                  <label className="ct-form-label">Address Line 2 (Optional)</label>
+                  <input type="text" className="ct-form-input" value={addressForm.addressLine2} onChange={handleAddressInputChange} name="addressLine2" placeholder="Landmark, Colony, etc." />
+                </div>
+                <div className="ct-form-row">
+                  <div className="ct-form-group">
+                    <label className="ct-form-label">City</label>
+                    <input type="text" className="ct-form-input" value={addressForm.city} onChange={handleAddressInputChange} name="city" required placeholder="City" />
+                  </div>
+                  <div className="ct-form-group">
+                    <label className="ct-form-label">District</label>
+                    <input type="text" className="ct-form-input" value={addressForm.district} onChange={handleAddressInputChange} name="district" required placeholder="District" />
+                  </div>
+                </div>
+                <div className="ct-form-row">
+                  <div className="ct-form-group">
+                    <label className="ct-form-label">State</label>
+                    <select className="ct-form-input" value={addressForm.state} onChange={handleAddressInputChange} name="state" required>
+                      <option value="">Select State</option>
+                      {INDIAN_STATES.map(state => <option key={state} value={state}>{state}</option>)}
+                    </select>
+                  </div>
+                  <div className="ct-form-group">
+                    <label className="ct-form-label">Pincode</label>
+                    <input type="text" className="ct-form-input" value={addressForm.pincode} onChange={handleAddressInputChange} name="pincode" required placeholder="6-digit pincode" maxLength={6} />
+                  </div>
+                </div>
+                <div className="ct-checkbox-row">
+                  <input type="checkbox" className="ct-checkbox" id="isDefault" checked={addressForm.isDefault} onChange={handleAddressInputChange} name="isDefault" />
+                  <label className="ct-checkbox-label" htmlFor="isDefault">Set as default address</label>
                 </div>
               </div>
-              <div className="ct-checkbox-row">
-                <input type="checkbox" className="ct-checkbox" id="isDefault" checked={addressForm.isDefault} onChange={handleAddressInputChange} name="isDefault" />
-                <label className="ct-checkbox-label" htmlFor="isDefault">Set as default address</label>
+              <div className="ct-modal-footer">
+                <button type="button" className="ct-modal-btn cancel" onClick={() => setShowAddressModal(false)}>Cancel</button>
+                <button type="submit" className="ct-modal-btn save">{editingAddress ? 'Update Address' : 'Save Address'}</button>
               </div>
             </form>
-            <div className="ct-modal-footer">
-              <button type="button" className="ct-modal-btn cancel" onClick={() => setShowAddressModal(false)}>Cancel</button>
-              <button type="submit" className="ct-modal-btn save" onClick={handleSaveAddress}>{editingAddress ? 'Update Address' : 'Save Address'}</button>
-            </div>
           </div>
         </div>
       )}

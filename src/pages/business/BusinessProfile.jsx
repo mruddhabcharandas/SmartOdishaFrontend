@@ -255,12 +255,29 @@ export default function BusinessProfile() {
       notify('Please enter your account password to update bank / KYC / UPI details', 'error')
       return
     }
+    const cleanPan = String(formData.panNumber || '').trim().toUpperCase()
+    const cleanIfsc = String(formData.bankDetails?.ifscCode || '').trim().toUpperCase()
+    const cleanAccNo = String(formData.bankDetails?.accountNumber || '').trim()
+
+    if (cleanPan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
+      notify('Please enter a valid 10-character PAN number (e.g. ABCDE1234F)', 'error')
+      return
+    }
+    if (cleanAccNo && (!cleanIfsc || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc))) {
+      notify('Please enter a valid 11-character IFSC code (e.g. HDFC0001234)', 'error')
+      return
+    }
     try {
       setSaving(true)
       const { data: resData } = await api.put('/api/stores/profile', {
-        bankDetails: formData.bankDetails,
+        bankDetails: {
+          ...formData.bankDetails,
+          accountNumber: cleanAccNo,
+          ifscCode: cleanIfsc
+        },
         upiId: formData.upiId,
-        panNumber: formData.panNumber,
+        panNumber: cleanPan,
+        gstNumber: formData.gstNumber,
         businessType: formData.businessType,
         legalBusinessName: formData.legalBusinessName,
         contactName: formData.contactName,
@@ -274,6 +291,9 @@ export default function BusinessProfile() {
         const rzpOk = resData.gatewaySync.razorpay?.success
         if (cfOk || rzpOk) {
           notify(`Payout sync: Cashfree (${resData.cashfreeVendorStatus || '—'}), Razorpay (${resData.razorpayAccountStatus || '—'})`, 'info')
+        } else {
+          const syncErr = resData.gatewaySync.cashfree?.error || resData.gatewaySync.razorpay?.error
+          if (syncErr) notify(`Saved locally; gateway sync pending: ${syncErr}`, 'error')
         }
       }
       setBankPassword('')
@@ -289,10 +309,17 @@ export default function BusinessProfile() {
     try {
       setSyncingGateways(true)
       const { data: resData } = await api.post('/api/stores/payout-account/sync')
-      notify(
-        `Synced! Cashfree: ${resData.store?.cashfreeVendorStatus || '—'}, Razorpay: ${resData.store?.razorpayAccountStatus || '—'}`,
-        'success'
-      )
+      const cfOk = Boolean(resData.cashfree?.success)
+      const rzpOk = Boolean(resData.razorpay?.success)
+      if (cfOk || rzpOk) {
+        notify(
+          `Synced! Cashfree: ${resData.store?.cashfreeVendorStatus || '—'}, Razorpay: ${resData.store?.razorpayAccountStatus || '—'}`,
+          'success'
+        )
+      } else {
+        const errMsg = resData.cashfree?.error || resData.razorpay?.error || 'Please complete your bank / KYC details first'
+        notify(`Gateway sync failed: ${errMsg}`, 'error')
+      }
       loadProfile()
     } catch (err) {
       notify(err.response?.data?.error || 'Failed to sync payout accounts', 'error')
@@ -327,7 +354,7 @@ export default function BusinessProfile() {
     { id: 'overview', label: 'Overview', icon: 'home' },
     { id: 'personal', label: 'Profile', icon: 'user' },
     { id: 'pickup', label: 'Pickup', icon: 'map' },
-    { id: 'banking', label: 'Bank & UPI', icon: 'bank' },
+    { id: 'banking', label: 'Bank & KYC', icon: 'bank' },
     { id: 'settings', label: 'Settings', icon: 'gear' }
   ]
 
@@ -562,9 +589,9 @@ export default function BusinessProfile() {
                   <div className="flex items-start gap-3">
                     <span className="text-xl">⏳</span>
                     <div>
-                      <h3 className="font-bold text-sm text-amber-900">Pickup Address Change Pending Admin Approval</h3>
+                      <h3 className="font-bold text-sm text-amber-900">Pickup Address Change Under Review</h3>
                       <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-                        You have submitted a request to update your pickup location. Your current active location remains operational for shipping until admin reviews and approves this request.
+                        You have submitted a request to update your pickup location. Your current active location remains operational for shipping until verification is complete.
                       </p>
                       {profile?.pendingPickupAddress && (
                         <div className="mt-2.5 p-2.5 bg-white/80 rounded-lg border border-amber-200 text-xs text-amber-900">
@@ -581,12 +608,12 @@ export default function BusinessProfile() {
               {!hasActivePickup ? (
                 <div className="mx-5 mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
                   <span className="font-bold">⚡ Instant Activation:</span>
-                  <span>As this is your first pickup address, it will be activated immediately without requiring admin approval.</span>
+                  <span>As this is your first pickup address, it will be activated immediately without additional verification.</span>
                 </div>
               ) : (
                 <div className="mx-5 mt-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-center gap-2">
                   <span className="font-bold">🛡️ Protected Location:</span>
-                  <span>Updating an existing pickup address requires your password and will be reviewed by admin before becoming active.</span>
+                  <span>Updating an existing pickup address requires your password and will go through verification review before becoming active.</span>
                 </div>
               )}
 
@@ -687,7 +714,7 @@ export default function BusinessProfile() {
                     disabled={saving || (hasActivePickup && !pickupPassword)}
                     className="w-full py-3.5 rounded-xl font-black text-sm text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] transition-all shadow-sm shadow-indigo-200 disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wider"
                   >
-                    {saving ? 'Saving…' : hasActivePickup ? 'Submit For Admin Approval' : 'Save & Activate Pickup Location'}
+                    {saving ? 'Saving…' : hasActivePickup ? 'Submit For Verification' : 'Save & Activate Pickup Location'}
                   </button>
                 </div>
               </form>
@@ -791,6 +818,17 @@ export default function BusinessProfile() {
                     />
                   </div>
                   <div className="space-y-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">GST Number (Optional)</label>
+                    <input
+                      type="text"
+                      maxLength={15}
+                      value={formData.gstNumber || ''}
+                      onChange={(e) => handleInputChange('gstNumber', e.target.value.toUpperCase())}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all uppercase"
+                      placeholder="15-digit GSTIN"
+                    />
+                  </div>
+                  <div className="space-y-1">
                     <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Business Type</label>
                     <select
                       value={formData.businessType || 'PROPRIETORSHIP'}
@@ -876,6 +914,20 @@ export default function BusinessProfile() {
                       className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                       placeholder="e.g., storename@upi"
                     />
+                  </div>
+                  <div className="space-y-1 md:col-span-2">
+                    <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.splitPayoutEnabled !== false}
+                        onChange={(e) => handleInputChange('splitPayoutEnabled', e.target.checked)}
+                        className="w-4 h-4 rounded accent-indigo-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-slate-800">Enable Automated Split Payouts</div>
+                        <div className="text-[11px] text-slate-500">Route online order settlements directly to your verified bank/UPI account</div>
+                      </div>
+                    </label>
                   </div>
                   <div className="space-y-1 md:col-span-2">
                     <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Confirm Your Password</label>

@@ -162,7 +162,7 @@ export default function BusinessOrders() {
     setActionLoading(`${cancellingId}-cancel`)
     try {
       const { data } = await api.post(`/api/stores/orders/${cancellingId}/cancel`, { reason: cancelReason })
-      notify(data?.message || 'Cancellation request sent to Admin for approval.', 'success')
+      notify(data?.message || 'Cancellation request submitted for review.', 'success')
       loadOrders()
       setShowCancelModal(false)
     } catch (err) {
@@ -517,7 +517,7 @@ export default function BusinessOrders() {
 
                                     {o.cancelRequest?.status === 'PENDING' && (
                                       <div className="w-full bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-xs text-amber-900 font-semibold">
-                                        ⏳ Cancellation request pending Admin approval (Reason: "{o.cancelRequest?.reason || 'Requested'}"). Do not dispatch this shipment.
+                                        ⏳ Cancellation request pending review (Reason: "{o.cancelRequest?.reason || 'Requested'}"). Do not dispatch this shipment.
                                       </div>
                                     )}
 
@@ -800,7 +800,7 @@ export default function BusinessOrders() {
                       <div className="flex flex-wrap gap-2">
                         {o.cancelRequest?.status === 'PENDING' && (
                           <div className="w-full bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-[11px] text-amber-900 font-semibold">
-                            ⏳ Cancellation request pending Admin approval. Do not ship.
+                            ⏳ Cancellation request pending review. Do not ship.
                           </div>
                         )}
 
@@ -870,7 +870,7 @@ export default function BusinessOrders() {
               <p className="text-xs text-slate-500 leading-relaxed">
                 Submit a cancellation request for order #{orders.find(o=>o._id===cancellingId)?.orderNumber || cancellingId.slice(-6).toUpperCase()}?
                 <br />
-                It will be reviewed by Admin. Once approved, stock will be restored and customer refund (95%) will be initiated.
+                It will be reviewed by our operations team. Once approved, stock will be restored and customer refund (95%) will be initiated.
               </p>
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
