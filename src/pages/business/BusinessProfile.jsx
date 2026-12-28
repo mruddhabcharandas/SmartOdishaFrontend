@@ -166,7 +166,14 @@ export default function BusinessProfile() {
     e.preventDefault()
     try {
       setSaving(true)
-      await api.put('/api/stores/profile', formData)
+      await api.put('/api/stores/profile', {
+        name: formData.name,
+        phone: formData.phone,
+        gstNumber: formData.gstNumber,
+        address: formData.address,
+        image: formData.image,
+        sellerAvatar: formData.sellerAvatar
+      })
       notify('Profile updated successfully', 'success')
       loadProfile()
     } catch (err) {
@@ -239,7 +246,7 @@ export default function BusinessProfile() {
         payload.currentPassword = pickupPassword
       }
       const res = await api.put('/api/stores/profile', payload)
-      notify(res.data?.message || 'Pickup address updated successfully', 'success')
+      notify(res.data?.pickupMessage || res.data?.message || 'Pickup address updated successfully', 'success')
       setPickupPassword('')
       loadProfile()
     } catch (err) {
