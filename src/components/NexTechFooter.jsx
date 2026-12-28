@@ -1,8 +1,9 @@
 import React from 'react'
+import nextechFavicon from '../assets/nextech-favicon.png'
 
 /**
  * Clean, minimal attribution badge for the entry page footer.
- * Supports light and dark surfaces with accessible contrast.
+ * Uses the official nextechinfo.com favicon mark and supports light/dark themes.
  */
 export default function NexTechFooter({ theme = 'light', className = '' }) {
   const isDark = theme === 'dark'
@@ -24,22 +25,16 @@ export default function NexTechFooter({ theme = 'light', className = '' }) {
         aria-label="Powered by NexTech"
         className={`group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs transition-all duration-200 hover:-translate-y-0.5 ${pillClasses}`}
       >
-        <svg
+        <img
+          src={nextechFavicon}
           width="18"
           height="18"
-          viewBox="0 0 32 32"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
+          alt=""
           aria-hidden="true"
-          className="shrink-0"
-        >
-          <rect width="32" height="32" rx="8" fill="#141519" />
-          <path
-            d="M7.5 23V9H11.2L17.6 18.4V9H21.2V23H17.5L11.1 13.6V23H7.5Z"
-            fill="#FFFFFF"
-          />
-          <path d="M21 8.5H25.5V12H24V23H21V8.5Z" fill="#F7C948" />
-        </svg>
+          className={`w-[18px] h-[18px] object-contain shrink-0 rounded-[4px] ${
+            isDark ? 'bg-white/95 p-[1.5px]' : ''
+          }`.trim()}
+        />
 
         <span className="leading-none tracking-tight">
           <span className="font-medium">Powered by</span>{' '}
