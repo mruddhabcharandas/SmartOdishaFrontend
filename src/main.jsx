@@ -30,7 +30,7 @@ const persister = createSyncStoragePersister({
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
+    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || 'disabled'}>
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{ persister }}

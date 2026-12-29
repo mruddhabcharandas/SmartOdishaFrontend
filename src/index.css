@@ -6,10 +6,15 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; }
+html, body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
 body {
   font-family: 'Inter', system-ui, sans-serif;
   @apply text-slate-900;
   background: linear-gradient(to bottom right, #f8fafc, rgba(239, 246, 255, 0.3), rgba(238, 242, 255, 0.3));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @keyframes fadeInUp {
